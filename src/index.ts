@@ -12,6 +12,11 @@ app.get('/', (c) => {
   return c.text('Hello Hono!')
 })
 
+// all videos
+app.get('/api/videos', (c) => {
+  return c.json(videos)
+})
+
 // one video by slug
 app.get('/api/videos/:slug', (c) => {
   const video = videos.find((v) => v.slug === c.req.param('slug'))
