@@ -1,0 +1,21 @@
+[
+    {
+        "id": 1,
+        "fileUrl": "https://media.speakfc.com/34-br-pr-blends/unit-34-part-1-of-5.mp4",
+        "slug": "unit-34-1-5",
+        "clips": [
+            {
+                "id": 1,
+                "title": "how to pronounce br sound",
+                "start": 60.67,
+                "end": 67.65
+            },
+            {
+                "id": 2,
+                "title": "how to pronounce pr sound",
+                "start": 90.76,
+                "end": 95.77
+            }
+        ]
+    }
+]
