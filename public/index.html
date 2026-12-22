@@ -10,20 +10,20 @@
 </head>
 
 <body>
-
-  <main>
-    <section class="player">
+  <div>
+    <div class="player">
       <video controls preload="metadata">
         <source src="https://media.speakfc.com/34-br-pr-blends/unit-34-part-1-of-5.mp4" type="video/mp4" />
         Your browser does not support the video tag
       </video>
 
-      <aside>
-        <button type="button" class="jump" data-timestamp="30">00:30</button>
-        <button type="button" class="jump" data-timestamp="60">00:60</button>
-      </aside>
-    </section>
-  </main>
+      <div>
+        <button type="button" class="play-clip" data-start="30" data-end="35">00:30 ~ 00:35</button>
+
+        <button type="button" class="play-clip" data-start="60" data-end="65">01:00 ~ 01:05</button>
+      </div>
+    </div>
+  </div>
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
   <script src="script.js"></script>
