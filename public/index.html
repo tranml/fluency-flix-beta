@@ -7,14 +7,21 @@
   <meta name="description" content="HTML, CSS, and JavaScript course player" />
   <title>TITLE</title>
   <style>
-
+    .player video {
+      /* getComputedStyle(document.querySelector("video")).display */
+      display: block;
+      width: 100%;
+      max-width: 640px;
+      aspect-ratio: 16/9;
+      background-color: #000;
+    }
   </style>
 </head>
 
 <body>
 
   <main>
-    <section>
+    <section class="player">
       <video controls preload="metadata">
         <source src="https://media.speakfc.com/34-br-pr-blends/unit-34-part-1-of-5.mp4" type="video/mp4" />
         Your browser does not support the video tag
