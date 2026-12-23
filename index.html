@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FLUENCY FLIX BETA</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 640px;
+      margin: 24px auto;
+      padding: 0 16px;
+    }
+
+    input,
+    button {
+      font: inherit;
+      padding: 6px 10px;
+    }
+
+    li {
+      margin: 8px 0;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Fluency Flix</h1>
+  <p id="status" role="status">Loading...</p>
+
+  <form id="auth-form" hidden>
+    <input type="email" id="email" placeholder="Email" autocomplete="email" required />
+    <input type="password" id="password" placeholder="Password" autocomplete="current-password" minlength="6"
+      required />
+    <button type="submit">Sign in</button>
+    <button type="button" id="sign-up">Create account</button>
+  </form>
+
+  <main id="library" hidden>
+    <p>Signed in as <strong id="user-email"></strong>
+      <button type="button" id="log-out">Log out</button>
+    </p>
+    <h2>Playlists</h2>
+    <ul id="playlists"></ul>
+  </main>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script type="module" src="/home.js"></script>
+</body>
+
+</html>
