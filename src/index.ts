@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { requireAuth } from './auth'
-import { allVideos, findVideo, playlists } from './library'
+import { allCategories, allVideos, findPlaylist, findVideo, playlists } from './library'
 
 const app = new Hono()
 
@@ -14,16 +14,13 @@ app.get('/api/videos/:slug', (c) => {
   return video ? c.json(video) : c.json({ error: 'Video not found' }, 404)
 })
 
+app.get('/api/categories', (c) => c.json(allCategories()))
+
 app.get('/api/playlists', (c) => c.json(playlists))
 
 app.get('/api/playlists/:slug', (c) => {
-  const playlist = playlists.find((p) => p.slug === c.req.param('slug'))
-  if (!playlist) return c.json({ error: 'Playlist not found' }, 404)
-
-  // keep the playlist's order and skip any unknown slug
-  const videos = playlist.videos.map(findVideo).filter((v) => v !== undefined)
-
-  return c.json({ ...playlist, videos })
+  const playlist = findPlaylist(c.req.param('slug'))
+  return playlist ? c.json(playlist) : c.json({ error: 'Playlist not found' }, 404)
 })
 
 export default app

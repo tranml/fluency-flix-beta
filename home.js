@@ -25,29 +25,36 @@ function nextPage() {
     : null;
 }
 
-async function loadPlaylists(user) {
+async function loadCategories(user) {
   $("#status").text("Loading...");
   try {
     const token = await user.getIdToken();
-    const playlists = await $.ajax({
-      url: "/api/playlists",
+    const categories = await $.ajax({
+      url: "/api/categories",
       headers: { Authorization: `Bearer ${token}` },
     });
     if (auth.currentUser !== user) return; // logged out while loading
 
-    $("#playlists")
+    $("#categories")
       .empty()
       .append(
-        playlists.map((playlist) =>
-          $("<li>").append(
-            $("<a>", {
-              href: `/watch/?${new URLSearchParams({ playlist: playlist.slug })}`,
-              text: playlist.title,
-            }),
+        categories.map((category) =>
+          $("<section>").append(
+            $("<h2>", { text: category.title }),
+            $("<ul>").append(
+              category.playlists.map((playlist) =>
+                $("<li>").append(
+                  $("<a>", {
+                    href: `/watch/?${new URLSearchParams({ playlist: playlist.slug })}`,
+                    text: playlist.title,
+                  }),
+                ),
+              ),
+            ),
           ),
         ),
       );
-    $("#status").text(playlists.length ? "" : "No playlists yet.");
+    $("#status").text(categories.length ? "" : "No playlists yet.");
   } catch (error) {
     $("#status").text("Could not load the playlists.");
     console.error(error);
@@ -90,9 +97,9 @@ onAuthStateChanged(auth, (user) => {
   $("#user-email").text(user?.email ?? "");
 
   if (user) {
-    loadPlaylists(user);
+    loadCategories(user);
   } else {
-    $("#playlists").empty();
+    $("#categories").empty();
     $("#status").text("Please sign in.");
   }
 });
