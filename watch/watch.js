@@ -22,6 +22,18 @@ $video.on("error", () => {
   console.error("Video error", error.code, error.message, video.currentSrc);
 });
 
+const $endAction = $("#end-action");
+
+try {
+  $endAction.val(localStorage.getItem("endAction") || "next");
+} catch {}
+
+$endAction.on("change", () => {
+  try {
+    localStorage.setItem("endAction", $endAction.val());
+  } catch {}
+});
+
 // /watch/?playlist=unit-34&slug=unit-34-2-5
 const params = new URLSearchParams(location.search);
 const playlist = params.get("playlist");
@@ -110,10 +122,18 @@ async function loadPlaylist() {
         ),
       );
 
-    // play the next video when one ends
+    // what should play on end
     $video.off(".playlist").on("ended.playlist", async () => {
-      const next = videos[videos.indexOf(currentItem) + 1];
-      if (next && (await selectVideo(next))) video.play();
+      const action = $endAction.val();
+
+      if (action === "repeat") {
+        video.currentTime = 0;
+        video.play();
+      } else if (action === "next") {
+        const next = videos[(videos.indexOf(currentItem) + 1) % videos.length];
+        if (next && (await selectVideo(next))) video.play();
+      }
+      // "pause": do nothing, the video has already stopped
     });
 
     $("#lesson").prop("hidden", false);

@@ -40,6 +40,14 @@
         <h1 id="title"></h1>
         <div id="playlist"></div>
         <video controls preload="metadata" id="video-player"></video>
+        <label>
+            When the video ends:
+            <select id="end-action">
+                <option value="next">Play the next video</option>
+                <option value="pause">Stop here</option>
+                <option value="repeat">Replay this video</option>
+            </select>
+        </label>
         <div id="clips"></div>
     </main>
 
