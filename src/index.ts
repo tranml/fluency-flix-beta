@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { requireAuth } from './auth'
+import { findTranscript } from './transcripts'
 import { allCategories, allVideos, findPlaylist, findVideo, playlists } from './library'
-import cues from './data/cues.json'
 
 const app = new Hono()
 
@@ -15,6 +15,8 @@ app.get('/api/videos/:slug', (c) => {
   return video ? c.json(video) : c.json({ error: 'Video not found' }, 404)
 })
 
+app.get('/api/videos/:slug/cues', (c) => c.json(findTranscript(c.req.param('slug'))))
+
 app.get('/api/categories', (c) => c.json(allCategories()))
 
 app.get('/api/playlists', (c) => c.json(playlists))
@@ -23,9 +25,5 @@ app.get('/api/playlists/:slug', (c) => {
   const playlist = findPlaylist(c.req.param('slug'))
   return playlist ? c.json(playlist) : c.json({ error: 'Playlist not found' }, 404)
 })
-
-app.get('/api/videos/:slug/cues', (c) =>
-  c.json(cues.filter((cue) => cue.videoSlug === c.req.param('slug')))
-)
 
 export default app
