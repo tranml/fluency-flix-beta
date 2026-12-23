@@ -45,12 +45,18 @@ async function api(path) {
   return $.ajax({ url: path, headers: { Authorization: `Bearer ${token}` } });
 }
 
-function playClip(clip) {
+function playClip(clip, $bar) {
   $video.off(".range");
+  $("#clips progress").val(0); // reset all the bars
+
   video.currentTime = clip.start;
   video.play();
 
   $video.on("timeupdate.range", function () {
+    const percent =
+      ((video.currentTime - clip.start) / (clip.end - clip.start)) * 100;
+    $bar.val(Math.max(0, Math.min(100, percent)));
+
     if (video.currentTime >= clip.end) {
       video.pause();
       $video.off(".range");
@@ -85,11 +91,15 @@ async function selectVideo(item) {
     );
 
     $("#clips").append(
-      item.clips.map((clip) =>
-        $("<button>", { type: "button", text: clip.title }).on("click", () =>
-          playClip(clip),
-        ),
-      ),
+      item.clips.map((clip) => {
+        const $bar = $("<progress>", { max: 100, value: 0 });
+        const $button = $("<button>", { type: "button", text: clip.title }).on(
+          "click",
+          () => playClip(clip, $bar),
+        );
+
+        return $("<div>", { class: "clip" }).append($button, $bar);
+      }),
     );
     $("#status").text("");
     return true;
