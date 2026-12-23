@@ -47,7 +47,10 @@ async function api(path) {
 
 function playClip(clip, $bar) {
   $video.off(".range");
-  $("#clips progress").val(0); // reset all the bars
+  $("#clips progress")
+    .filter((i, bar) => bar.value < 100)
+    .val(0);
+  // $("#clips progress").val(0); // reset all the bars
 
   video.currentTime = clip.start;
   video.play();
