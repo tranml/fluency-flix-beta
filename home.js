@@ -3,6 +3,7 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signOut,
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
@@ -85,6 +86,27 @@ $("#auth-form").on("submit", (event) => {
 $("#sign-up").on("click", () => {
   if ($("#auth-form")[0].reportValidity())
     submitAuth(createUserWithEmailAndPassword);
+});
+
+$("#reset-password").on("click", async () => {
+  const emailInput = $("#email")[0];
+  if (!emailInput.reportValidity()) return; // needs a valid email first
+
+  $("#status").text("Please wait...");
+  $("#auth-form button").prop("disabled", true);
+  try {
+    await sendPasswordResetEmail(auth, emailInput.value.trim());
+    $("#status").text(
+      "If an account exists for this email, we've sent a reset link. Check your spam folder too.",
+    );
+  } catch (error) {
+    $("#status").text(
+      messages[error.code] ?? "Something went wrong. Please try again.",
+    );
+    console.error(error);
+  } finally {
+    $("#auth-form button").prop("disabled", false);
+  }
 });
 
 $("#log-out").on("click", () => signOut(auth));

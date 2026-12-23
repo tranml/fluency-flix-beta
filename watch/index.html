@@ -38,6 +38,34 @@
             display: block;
             width: 100%;
         }
+
+        #transcript {
+            max-height: 240px;
+            overflow-y: auto;
+        }
+
+        #transcript p {
+            margin: 0;
+            padding: 4px;
+        }
+
+        #transcript p.active {
+            background: #fef3c7;
+        }
+
+        .time,
+        .word {
+            cursor: pointer;
+        }
+
+        .time {
+            color: #2563eb;
+            margin-right: 8px;
+        }
+
+        .word:hover {
+            text-decoration: underline;
+        }
     </style>
 </head>
 
@@ -49,6 +77,7 @@
         <h1 id="title"></h1>
         <div id="playlist"></div>
         <video controls preload="metadata" id="video-player"></video>
+        <div id="transcript"></div>
         <label>
             When the video ends:
             <select id="end-action">
