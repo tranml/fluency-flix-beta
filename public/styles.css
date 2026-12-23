@@ -1,8 +1,0 @@
-.player video {
-  /* getComputedStyle(document.querySelector("video")).display */
-  display: block;
-  width: 100%;
-  max-width: 640px;
-  aspect-ratio: 16/9;
-  background-color: #000;
-}
