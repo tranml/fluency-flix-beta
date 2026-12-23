@@ -1,9 +1,13 @@
-import { cloudflare } from '@cloudflare/vite-plugin'
-import { defineConfig } from 'vite'
+import { cloudflare } from "@cloudflare/vite-plugin";
+import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [cloudflare()],
-  build: {
-    minify: true
-  }
-})
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: { input: ["index.html", "watch/index.html"] },
+      },
+    },
+  },
+});
