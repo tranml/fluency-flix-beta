@@ -1,31 +1,26 @@
 import { Hono } from 'hono'
-import { cors } from 'hono/cors'
-import videos from './data/videos.json'
+import { requireAuth } from './auth'
+import { allCategories, allVideos, findPlaylist, findVideo, playlists } from './library'
 
 const app = new Hono()
 
-app.use('/api/*', cors({
-  origin: ['http://127.0.0.1:3000', 'http://localhost:3000'],
-}))
+// every /api route needs a signed-in user
+app.use('/api/*', requireAuth)
 
-app.get('/', (c) => {
-  return c.text('Hello Hono!')
-})
+app.get('/api/videos', (c) => c.json(allVideos()))
 
-// all videos
-app.get('/api/videos', (c) => {
-  return c.json(videos)
-})
-
-// one video by slug
 app.get('/api/videos/:slug', (c) => {
-  const video = videos.find((v) => v.slug === c.req.param('slug'))
+  const video = findVideo(c.req.param('slug'))
+  return video ? c.json(video) : c.json({ error: 'Video not found' }, 404)
+})
 
-  if (!video) {
-    return c.json({ error: 'Video not found' }, 404)
-  }
+app.get('/api/categories', (c) => c.json(allCategories()))
 
-  return c.json(video)
+app.get('/api/playlists', (c) => c.json(playlists))
+
+app.get('/api/playlists/:slug', (c) => {
+  const playlist = findPlaylist(c.req.param('slug'))
+  return playlist ? c.json(playlist) : c.json({ error: 'Playlist not found' }, 404)
 })
 
 export default app
