@@ -61,8 +61,12 @@ function playClip(clip, $bar) {
     $bar.val(Math.max(0, Math.min(100, percent)));
 
     if (video.currentTime >= clip.end) {
-      video.pause();
-      $video.off(".range");
+      if ($("#loop-clip").prop("checked")) {
+        video.currentTime = clip.start; // play it again
+      } else {
+        video.pause();
+        $video.off(".range");
+      }
     }
   });
 }
