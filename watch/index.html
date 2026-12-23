@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Watch | FLUENCY FLIX BETA</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            max-width: 640px;
+            margin: 24px auto;
+            padding: 0 16px;
+        }
+
+        button {
+            font: inherit;
+            padding: 6px 10px;
+            margin: 4px 4px 4px 0;
+        }
+
+        video {
+            display: block;
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #000;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+    </style>
+</head>
+
+<body>
+    <p><a href="/">← All playlists</a> <button type="button" id="log-out">Log out</button></p>
+    <p id="status" role="status">Loading...</p>
+
+    <main id="lesson" hidden>
+        <h1 id="title"></h1>
+        <div id="playlist"></div>
+        <video controls preload="metadata" id="video-player"></video>
+        <div id="clips"></div>
+    </main>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script type="module" src="watch.js"></script>
+</body>
+
+</html>

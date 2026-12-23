@@ -1,0 +1,147 @@
+import { auth } from "/firebase.js";
+import {
+  onAuthStateChanged,
+  signOut,
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+const $video = $("#video-player");
+const video = $video[0];
+
+const videoErrors = {
+  1: "Loading was cancelled.",
+  2: "A network problem interrupted the video. Check your connection.",
+  3: "The video file is damaged or can't be decoded.",
+  4: "The video wasn't found, or this format isn't supported.",
+};
+
+$video.on("error", () => {
+  const error = video.error;
+  if (!error) return;
+
+  $("#status").text(videoErrors[error.code] ?? "This video can't be played.");
+  console.error("Video error", error.code, error.message, video.currentSrc);
+});
+
+// /watch/?playlist=unit-34&slug=unit-34-2-5
+const params = new URLSearchParams(location.search);
+const playlist = params.get("playlist");
+const slug = params.get("slug");
+let currentItem = null;
+
+async function api(path) {
+  const token = await auth.currentUser.getIdToken();
+  return $.ajax({ url: path, headers: { Authorization: `Bearer ${token}` } });
+}
+
+function playClip(clip) {
+  $video.off(".range");
+  video.currentTime = clip.start;
+  video.play();
+
+  $video.on("timeupdate.range", function () {
+    if (video.currentTime >= clip.end) {
+      video.pause();
+      $video.off(".range");
+    }
+  });
+}
+
+async function selectVideo(item) {
+  currentItem = item;
+  $video.off(".range");
+  video.pause();
+  $video.removeAttr("src");
+  video.load();
+  $("#clips").empty();
+  $("#status").text("Loading...");
+
+  $("#playlist button").prop("disabled", false);
+  $(`#playlist button[data-slug="${item.slug}"]`).prop("disabled", true);
+
+  try {
+    // use the public URL if there is one, otherwise get a signed R2 link
+    const url =
+      item.fileUrl ??
+      (await api(`/api/videos/${encodeURIComponent(item.slug)}/play`)).url;
+    if (currentItem !== item) return false; // another video was picked
+
+    video.src = url;
+    history.replaceState(
+      null,
+      "",
+      `?${new URLSearchParams({ playlist, slug: item.slug })}`,
+    );
+
+    $("#clips").append(
+      item.clips.map((clip) =>
+        $("<button>", { type: "button", text: clip.title }).on("click", () =>
+          playClip(clip),
+        ),
+      ),
+    );
+    $("#status").text("");
+    return true;
+  } catch (error) {
+    if (currentItem === item) {
+      $("#status").text("Could not load the video.");
+      $("#playlist button").prop("disabled", false); // allow retry
+    }
+    console.error(error);
+    return false;
+  }
+}
+
+async function loadPlaylist() {
+  try {
+    const { title, videos } = await api(
+      `/api/playlists/${encodeURIComponent(playlist)}`,
+    );
+    $("#title").text(title);
+
+    $("#playlist")
+      .empty()
+      .append(
+        videos.map((item) =>
+          $("<button>", {
+            type: "button",
+            text: item.title ?? item.slug,
+            "data-slug": item.slug,
+          }).on("click", () => selectVideo(item)),
+        ),
+      );
+
+    // play the next video when one ends
+    $video.off(".playlist").on("ended.playlist", async () => {
+      const next = videos[videos.indexOf(currentItem) + 1];
+      if (next && (await selectVideo(next))) video.play();
+    });
+
+    $("#lesson").prop("hidden", false);
+    const first = videos.find((v) => v.slug === slug) ?? videos[0];
+    if (first) await selectVideo(first);
+    else $("#status").text("This playlist is empty.");
+  } catch (error) {
+    $("#status").text(
+      error.status === 404
+        ? "Playlist not found."
+        : "Could not load the playlist.",
+    );
+    console.error(error);
+  }
+}
+
+$("#log-out").on("click", () => signOut(auth));
+
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    // sign in on the home page, then come back here
+    video.pause();
+    location.replace(
+      `/?${new URLSearchParams({ next: location.pathname + location.search })}`,
+    );
+  } else if (!playlist) {
+    location.replace("/");
+  } else {
+    loadPlaylist();
+  }
+});
