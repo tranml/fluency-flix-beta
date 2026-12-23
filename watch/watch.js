@@ -80,6 +80,9 @@ async function selectVideo(item) {
   $("#clips").empty();
   $("#status").text("Loading...");
 
+  $video.off(".cues");
+  $("#transcript").empty();
+
   $("#playlist button").prop("disabled", false);
   $(`#playlist button[data-slug="${item.slug}"]`).prop("disabled", true);
 
@@ -91,6 +94,7 @@ async function selectVideo(item) {
     if (currentItem !== item) return false; // another video was picked
 
     video.src = url;
+    loadTranscript(item).catch(console.error);
     history.replaceState(
       null,
       "",
@@ -165,6 +169,34 @@ async function loadPlaylist() {
     );
     console.error(error);
   }
+}
+
+async function loadTranscript(item) {
+  const cues = await api(`/api/videos/${encodeURIComponent(item.slug)}/cues`);
+  if (currentItem !== item) return; // user switched videos
+
+  const rows = cues.map((cue) => {
+    const time = new Date(cue.start * 1000).toISOString().slice(14, 19);
+    const $time = $("<span>", { class: "time", text: time }).on("click", () => {
+      $video.off(".range"); // leave any clip
+      video.currentTime = cue.start;
+      video.play();
+    });
+
+    const words = cue.text
+      .split(/\s+/)
+      .flatMap((word) => [$("<span>", { class: "word", text: word }), " "]);
+
+    return $("<p>").append($time, words);
+  });
+  $("#transcript").empty().append(rows);
+
+  $video.on("timeupdate.cues", () => {
+    const t = video.currentTime;
+    cues.forEach((cue, i) =>
+      rows[i].toggleClass("active", t >= cue.start && t < cue.end),
+    );
+  });
 }
 
 $("#log-out").on("click", () => signOut(auth));
