@@ -199,6 +199,14 @@ async function loadTranscript(item) {
   });
 }
 
+$("#transcript").on("click", ".word", function () {
+  const word = $(this)
+    .text()
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+  video.pause();
+  console.log("Look up:", word);
+});
+
 $("#log-out").on("click", () => signOut(auth));
 
 onAuthStateChanged(auth, (user) => {
