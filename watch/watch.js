@@ -51,18 +51,19 @@ function playClip(clip, $bar) {
 
   const $box = $("#transcript");
 
-// the first line that is still being spoken when the clip starts
-const row = $box.children().toArray()
-  .find((p) => Number(p.dataset.end) > clip.start + 0.1);
+  // the first line that is still being spoken when the clip starts
+  const row = $box
+    .children()
+    .toArray()
+    .find((p) => Number(p.dataset.end) > clip.start + 0.1);
 
-if (row) {
-  const top = $box.scrollTop() + $(row).offset().top - $box.offset().top;
-  $box.stop().animate({ scrollTop: top }, 300);
-}
+  if (row) {
+    const top = $box.scrollTop() + $(row).offset().top - $box.offset().top;
+    $box.stop().animate({ scrollTop: top }, 300);
+  }
 
   $video.on("timeupdate.range", () => {
     const percent =
-
       ((video.currentTime - clip.start) / (clip.end - clip.start)) * 100;
     $bar.val(Math.max(0, Math.min(100, percent)));
 
@@ -94,6 +95,11 @@ function showClips(clips) {
 
 // ---------- transcript ----------
 
+const wordSpans = (text) =>
+  text
+    .split(/\s+/)
+    .flatMap((word) => [$("<span>", { class: "word", text: word }), " "]);
+
 async function loadTranscript(item, request) {
   const cues = await api(`/api/videos/${encodeURIComponent(item.slug)}/cues`);
   if (request !== selection) return;
@@ -105,18 +111,23 @@ async function loadTranscript(item, request) {
       video.currentTime = cue.start;
       play();
     });
-    const words = cue.text
-      .split(/\s+/)
-      .flatMap((word) => [$("<span>", { class: "word", text: word }), " "]);
+    const words = wordSpans(cue.text);
     return $("<p>", { "data-end": cue.end }).append($time, words);
   });
   $("#transcript").empty().append(rows);
 
+  let shown = -1;
+
   $video.off(".cues").on("timeupdate.cues", () => {
     const t = video.currentTime;
-    cues.forEach((cue, i) =>
-      rows[i].toggleClass("active", t >= cue.start && t < cue.end),
-    );
+    const index = cues.findIndex((cue) => t >= cue.start && t < cue.end);
+    if (index === shown) return; // same line, nothing to change
+    shown = index;
+
+    rows.forEach(($row, i) => $row.toggleClass("active", i === index));
+    $("#current-cue")
+      .empty()
+      .append(index < 0 ? "" : wordSpans(cues[index].text));
   });
 }
 
@@ -131,6 +142,7 @@ async function selectVideo(item) {
   $video.removeAttr("src");
   video.load();
   $("#transcript").empty();
+  $("#current-cue").empty();
   $("#status").text("Loading...");
   $("#source-note").text("");
 
@@ -248,7 +260,7 @@ $video.on("ended", async () => {
 
 // ---------- page ----------
 
-$("#transcript").on("click", ".word", function () {
+$("#transcript, #current-cue").on("click", ".word", function () {
   const word = $(this)
     .text()
     .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
