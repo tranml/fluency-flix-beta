@@ -90,12 +90,12 @@
         <h1 id="title"></h1>
         <div id="playlist"></div>
         <video controls playsinline preload="metadata" id="video-player"></video>
-        <p id="current-cue"></p>
-
+        <p id="current-cue" hidden></p>
         <label>
             Video slow or not working? Load it from your device:
             <input type="file" id="local-file" accept="video/*,.mp4" />
         </label>
+
         <p id="source-note" role="status"></p>
 
         <label>
@@ -109,7 +109,7 @@
         <label><input type="checkbox" id="loop-clip" /> Loop clip</label>
 
         <div id="clips"></div>
-        <div id="transcript"></div>
+        <div id="transcript" hidden></div>
     </main>
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>

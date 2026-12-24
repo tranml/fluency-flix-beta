@@ -228,6 +228,16 @@ $("#local-file").on("change", async function () {
   if (old) URL.revokeObjectURL(old);
 });
 
+// loadedmetadata: the browser has read the video's length and size
+$video.on("loadedmetadata", () => {
+  $("#transcript, #current-cue").prop("hidden", false);
+});
+
+// emptied: the video's source was cleared or changed
+$video.on("emptied", () => {
+  $("#transcript, #current-cue").prop("hidden", true);
+});
+
 $video.on("error", () => {
   const error = video.error;
   if (!error || !currentItem) return;
