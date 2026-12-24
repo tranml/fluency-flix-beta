@@ -23,5 +23,10 @@
         "categorySlug": "the-movie-technique",
         "playlistSlug": "die-hard-1988",
         "position": 1
+    },
+    {
+        "categorySlug": "this-american-life",
+        "playlistSlug": "baby-s-first-christmas",
+        "position": 787
     }
 ]
