@@ -49,8 +49,20 @@ function playClip(clip, $bar) {
   video.currentTime = clip.start;
   play();
 
+  const $box = $("#transcript");
+
+// the first line that is still being spoken when the clip starts
+const row = $box.children().toArray()
+  .find((p) => Number(p.dataset.end) > clip.start + 0.1);
+
+if (row) {
+  const top = $box.scrollTop() + $(row).offset().top - $box.offset().top;
+  $box.stop().animate({ scrollTop: top }, 300);
+}
+
   $video.on("timeupdate.range", () => {
     const percent =
+
       ((video.currentTime - clip.start) / (clip.end - clip.start)) * 100;
     $bar.val(Math.max(0, Math.min(100, percent)));
 
@@ -96,7 +108,7 @@ async function loadTranscript(item, request) {
     const words = cue.text
       .split(/\s+/)
       .flatMap((word) => [$("<span>", { class: "word", text: word }), " "]);
-    return $("<p>").append($time, words);
+    return $("<p>", { "data-end": cue.end }).append($time, words);
   });
   $("#transcript").empty().append(rows);
 
