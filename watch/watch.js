@@ -295,7 +295,10 @@ $video.on("ended", async () => {
     play();
   } else if (action === "next") {
     const next = videos[videos.indexOf(currentItem) + 1];
-    if (next && (await selectVideo(next))) play();
+    if (next && (await selectVideo(next))) {
+      checkResume = false; // autoplay: start from the beginning
+      play();
+    }
   }
 });
 
@@ -371,9 +374,12 @@ $video.on("loadedmetadata", () => {
 
   const saved = Number(read(positionKey()));
   if (saved < 10 || saved > video.duration - 15) return;
-  if (!video.paused || video.currentTime > 1) return; // already watching
+
+  if (video.currentTime > 1) return; // they already jumped somewhere
 
   resumeAt = saved;
+  video.pause(); // wait for their choice, even if they pressed play early
+
   const minutes = Math.floor(saved / 60);
   const seconds = String(Math.floor(saved % 60)).padStart(2, "0");
   $("#resume-text").text(`Continue from ${minutes}:${seconds}?`);
