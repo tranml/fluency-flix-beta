@@ -6,23 +6,233 @@ import {
 
 const $video = $("#video-player");
 const video = $video[0];
+const $endAction = $("#end-action");
+
+// /watch/?playlist=unit-34&slug=34-br-pr-blends-1
+const params = new URLSearchParams(location.search);
+const playlist = params.get("playlist");
+const slug = params.get("slug");
+
+let videos = [];
+let currentItem = null;
+let selection = 0; // ignores slow requests for a video the user already left
+const localFiles = new Map(); // slug → URL of a file from this device
 
 const videoErrors = {
   1: "Loading was cancelled.",
-  2: "A network problem interrupted the video. Check your connection.",
+  2: "A network problem interrupted the video.",
   3: "The video file is damaged or can't be decoded.",
   4: "The video wasn't found, or this format isn't supported.",
 };
 
-$video.on("error", () => {
-  const error = video.error;
-  if (!error) return;
+async function api(path) {
+  const token = await auth.currentUser.getIdToken();
+  return $.ajax({ url: path, headers: { Authorization: `Bearer ${token}` } });
+}
 
-  $("#status").text(videoErrors[error.code] ?? "This video can't be played.");
-  console.error("Video error", error.code, error.message, video.currentSrc);
+const play = () => video.play()?.catch((error) => console.warn(error.message));
+
+// ---------- clips ----------
+
+function playClip(clip, $bar) {
+  $video.off(".range");
+  $("#clips progress").val(0);
+
+  video.currentTime = clip.start;
+  play();
+
+  $video.on("timeupdate.range", () => {
+    const percent =
+      ((video.currentTime - clip.start) / (clip.end - clip.start)) * 100;
+    $bar.val(Math.max(0, Math.min(100, percent)));
+
+    if (video.currentTime >= clip.end) {
+      if ($("#loop-clip").prop("checked")) {
+        video.currentTime = clip.start;
+      } else {
+        video.pause();
+        $video.off(".range");
+      }
+    }
+  });
+}
+
+function showClips(clips) {
+  $("#clips")
+    .empty()
+    .append(
+      clips.map((clip) => {
+        const $bar = $("<progress>", { max: 100, value: 0 });
+        const $button = $("<button>", { type: "button", text: clip.title }).on(
+          "click",
+          () => playClip(clip, $bar),
+        );
+        return $("<div>", { class: "clip" }).append($button, $bar);
+      }),
+    );
+}
+
+// ---------- transcript ----------
+
+async function loadTranscript(item, request) {
+  const cues = await api(`/api/videos/${encodeURIComponent(item.slug)}/cues`);
+  if (request !== selection) return;
+
+  const rows = cues.map((cue) => {
+    const time = new Date(cue.start * 1000).toISOString().slice(14, 19);
+    const $time = $("<span>", { class: "time", text: time }).on("click", () => {
+      $video.off(".range");
+      video.currentTime = cue.start;
+      play();
+    });
+    const words = cue.text
+      .split(/\s+/)
+      .flatMap((word) => [$("<span>", { class: "word", text: word }), " "]);
+    return $("<p>").append($time, words);
+  });
+  $("#transcript").empty().append(rows);
+
+  $video.off(".cues").on("timeupdate.cues", () => {
+    const t = video.currentTime;
+    cues.forEach((cue, i) =>
+      rows[i].toggleClass("active", t >= cue.start && t < cue.end),
+    );
+  });
+}
+
+// ---------- videos ----------
+
+async function selectVideo(item) {
+  const request = ++selection;
+  currentItem = item;
+
+  $video.off(".range .cues .resume");
+  video.pause();
+  $video.removeAttr("src");
+  video.load();
+  $("#transcript").empty();
+  $("#status").text("Loading...");
+  $("#source-note").text("");
+
+  $("#playlist button").prop("disabled", false);
+  $(`#playlist button[data-slug="${item.slug}"]`).prop("disabled", true);
+  history.replaceState(
+    null,
+    "",
+    `?${new URLSearchParams({ playlist, slug: item.slug })}`,
+  );
+
+  showClips(item.clips);
+  loadTranscript(item, request).catch((error) => console.error(error));
+
+  try {
+    // a file from the device comes first, then the public URL, then a signed R2 link
+    let url =
+      localFiles.get(item.slug) ??
+      item.fileUrl ??
+      (await api(`/api/videos/${encodeURIComponent(item.slug)}/play`)).url;
+    if (request !== selection) return false;
+
+    url = localFiles.get(item.slug) ?? url; // a file may have been picked meanwhile
+    if (video.getAttribute("src") !== url) video.src = url;
+
+    if (localFiles.has(item.slug))
+      $("#source-note").text("Playing from your device.");
+    $("#status").text("");
+    return true;
+  } catch (error) {
+    if (request === selection) {
+      $("#status").text(
+        `Could not load the video. You can load ${item.slug}.mp4 from your device.`,
+      );
+      $("#playlist button").prop("disabled", false);
+    }
+    console.error(error);
+    return false;
+  }
+}
+
+// swap the source of the current video, keeping the position, clip and transcript
+function useLocalSource(url) {
+  const time = video.currentTime;
+  const wasPlaying = !video.paused;
+
+  $video.off(".resume");
+  video.src = url;
+  $video.one("loadedmetadata.resume", () => {
+    if (time > 0) video.currentTime = time;
+    if (wasPlaying) play();
+  });
+
+  $("#status").text("");
+  $("#source-note").text("Playing from your device.");
+}
+
+$("#local-file").on("change", async function () {
+  const file = this.files[0];
+  this.value = ""; // so the same file can be picked again
+  if (!file) return;
+
+  // "my-video (1).mp4" → "my-video"
+  const name = file.name.replace(/\.[^.]+$/, "").replace(/ \(\d+\)$/, "");
+  const item = videos.find((v) => v.slug === name);
+
+  if (!item) {
+    $("#source-note").text(
+      `"${file.name}" doesn't match a video in this playlist. For this video, pick ${currentItem.slug}.mp4`,
+    );
+    return;
+  }
+
+  const old = localFiles.get(item.slug);
+  const url = URL.createObjectURL(file); // stays on the device, nothing is uploaded
+  localFiles.set(item.slug, url);
+
+  if (item === currentItem) useLocalSource(url);
+  else await selectVideo(item);
+
+  if (old) URL.revokeObjectURL(old);
 });
 
-const $endAction = $("#end-action");
+$video.on("error", () => {
+  const error = video.error;
+  if (!error || !currentItem) return;
+
+  console.error("Video error", error.code, error.message, video.currentSrc);
+  const reason = videoErrors[error.code] ?? "This video can't be played.";
+
+  if (localFiles.get(currentItem.slug) === video.getAttribute("src")) {
+    localFiles.delete(currentItem.slug);
+    $("#source-note").text("");
+    $("#status").text(`That file can't be played. ${reason}`);
+  } else {
+    $("#status").text(
+      `${reason} You can load ${currentItem.slug}.mp4 from your device.`,
+    );
+  }
+});
+
+$video.on("ended", async () => {
+  const action = $endAction.val();
+
+  if (action === "repeat") {
+    video.currentTime = 0;
+    play();
+  } else if (action === "next") {
+    const next = videos[videos.indexOf(currentItem) + 1];
+    if (next && (await selectVideo(next))) play();
+  }
+});
+
+// ---------- page ----------
+
+$("#transcript").on("click", ".word", function () {
+  const word = $(this)
+    .text()
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+  video.pause();
+  console.log("Look up:", word);
+});
 
 try {
   $endAction.val(localStorage.getItem("endAction") || "next");
@@ -34,102 +244,11 @@ $endAction.on("change", () => {
   } catch {}
 });
 
-// /watch/?playlist=unit-34&slug=unit-34-2-5
-const params = new URLSearchParams(location.search);
-const playlist = params.get("playlist");
-const slug = params.get("slug");
-let currentItem = null;
-
-async function api(path) {
-  const token = await auth.currentUser.getIdToken();
-  return $.ajax({ url: path, headers: { Authorization: `Bearer ${token}` } });
-}
-
-function playClip(clip, $bar) {
-  $video.off(".range");
-  $("#clips progress")
-    .filter((i, bar) => bar.value < 100)
-    .val(0);
-  // $("#clips progress").val(0); // reset all the bars
-
-  video.currentTime = clip.start;
-  video.play();
-
-  $video.on("timeupdate.range", function () {
-    const percent =
-      ((video.currentTime - clip.start) / (clip.end - clip.start)) * 100;
-    $bar.val(Math.max(0, Math.min(100, percent)));
-
-    if (video.currentTime >= clip.end) {
-      if ($("#loop-clip").prop("checked")) {
-        video.currentTime = clip.start; // play it again
-      } else {
-        video.pause();
-        $video.off(".range");
-      }
-    }
-  });
-}
-
-async function selectVideo(item) {
-  currentItem = item;
-  $video.off(".range");
-  video.pause();
-  $video.removeAttr("src");
-  video.load();
-  $("#clips").empty();
-  $("#status").text("Loading...");
-
-  $video.off(".cues");
-  $("#transcript").empty();
-
-  $("#playlist button").prop("disabled", false);
-  $(`#playlist button[data-slug="${item.slug}"]`).prop("disabled", true);
-
-  try {
-    // use the public URL if there is one, otherwise get a signed R2 link
-    const url =
-      item.fileUrl ??
-      (await api(`/api/videos/${encodeURIComponent(item.slug)}/play`)).url;
-    if (currentItem !== item) return false; // another video was picked
-
-    video.src = url;
-    loadTranscript(item).catch(console.error);
-    history.replaceState(
-      null,
-      "",
-      `?${new URLSearchParams({ playlist, slug: item.slug })}`,
-    );
-
-    $("#clips").append(
-      item.clips.map((clip) => {
-        const $bar = $("<progress>", { max: 100, value: 0 });
-        const $button = $("<button>", { type: "button", text: clip.title }).on(
-          "click",
-          () => playClip(clip, $bar),
-        );
-
-        return $("<div>", { class: "clip" }).append($button, $bar);
-      }),
-    );
-    $("#status").text("");
-    return true;
-  } catch (error) {
-    if (currentItem === item) {
-      $("#status").text("Could not load the video.");
-      $("#playlist button").prop("disabled", false); // allow retry
-    }
-    console.error(error);
-    return false;
-  }
-}
-
 async function loadPlaylist() {
   try {
-    const { title, videos } = await api(
-      `/api/playlists/${encodeURIComponent(playlist)}`,
-    );
-    $("#title").text(title);
+    const data = await api(`/api/playlists/${encodeURIComponent(playlist)}`);
+    videos = data.videos;
+    $("#title").text(data.title);
 
     $("#playlist")
       .empty()
@@ -142,20 +261,6 @@ async function loadPlaylist() {
           }).on("click", () => selectVideo(item)),
         ),
       );
-
-    // what should play on end
-    $video.off(".playlist").on("ended.playlist", async () => {
-      const action = $endAction.val();
-
-      if (action === "repeat") {
-        video.currentTime = 0;
-        video.play();
-      } else if (action === "next") {
-        const next = videos[(videos.indexOf(currentItem) + 1) % videos.length];
-        if (next && (await selectVideo(next))) video.play();
-      }
-      // "pause": do nothing, the video has already stopped
-    });
 
     $("#lesson").prop("hidden", false);
     const first = videos.find((v) => v.slug === slug) ?? videos[0];
@@ -171,47 +276,10 @@ async function loadPlaylist() {
   }
 }
 
-async function loadTranscript(item) {
-  const cues = await api(`/api/videos/${encodeURIComponent(item.slug)}/cues`);
-  if (currentItem !== item) return; // user switched videos
-
-  const rows = cues.map((cue) => {
-    const time = new Date(cue.start * 1000).toISOString().slice(14, 19);
-    const $time = $("<span>", { class: "time", text: time }).on("click", () => {
-      $video.off(".range"); // leave any clip
-      video.currentTime = cue.start;
-      video.play();
-    });
-
-    const words = cue.text
-      .split(/\s+/)
-      .flatMap((word) => [$("<span>", { class: "word", text: word }), " "]);
-
-    return $("<p>").append($time, words);
-  });
-  $("#transcript").empty().append(rows);
-
-  $video.on("timeupdate.cues", () => {
-    const t = video.currentTime;
-    cues.forEach((cue, i) =>
-      rows[i].toggleClass("active", t >= cue.start && t < cue.end),
-    );
-  });
-}
-
-$("#transcript").on("click", ".word", function () {
-  const word = $(this)
-    .text()
-    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-  video.pause();
-  console.log("Look up:", word);
-});
-
 $("#log-out").on("click", () => signOut(auth));
 
 onAuthStateChanged(auth, (user) => {
   if (!user) {
-    // sign in on the home page, then come back here
     video.pause();
     location.replace(
       `/?${new URLSearchParams({ next: location.pathname + location.search })}`,

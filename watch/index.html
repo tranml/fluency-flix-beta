@@ -1,100 +1,55 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Watch | FLUENCY FLIX BETA</title>
-    <style>
-        body {
-            font-family: system-ui, sans-serif;
-            max-width: 640px;
-            margin: 24px auto;
-            padding: 0 16px;
-        }
-
-        button {
-            font: inherit;
-            padding: 6px 10px;
-            margin: 4px 4px 4px 0;
-        }
-
-        video {
-            display: block;
-            width: 100%;
-            aspect-ratio: 16/9;
-            background: #000;
-        }
-
-        [hidden] {
-            display: none !important;
-        }
-
-        .clip {
-            margin-bottom: 12px;
-        }
-
-        .clip progress {
-            display: block;
-            width: 100%;
-        }
-
-        #transcript {
-            max-height: 240px;
-            overflow-y: auto;
-        }
-
-        #transcript p {
-            margin: 0;
-            padding: 4px;
-        }
-
-        #transcript p.active {
-            background: #fef3c7;
-        }
-
-        .time,
-        .word {
-            cursor: pointer;
-        }
-
-        .time {
-            color: #2563eb;
-            margin-right: 8px;
-        }
-
-        .word:hover {
-            text-decoration: underline;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Watch | FLUENCY FLIX BETA</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; }
+    button, select { font: inherit; padding: 6px 10px; margin: 4px 4px 4px 0; }
+    video { display: block; width: 100%; aspect-ratio: 16/9; background: #000; }
+    label { display: block; margin: 8px 0; }
+    .clip { margin-bottom: 12px; }
+    .clip progress { display: block; width: 100%; }
+    #transcript { max-height: 240px; overflow-y: auto; }
+    #transcript p { margin: 0; padding: 4px; }
+    #transcript p.active { background: #fef3c7; color: #000; }
+    .time, .word { cursor: pointer; }
+    .time { color: #2563eb; margin-right: 8px; }
+    .word:hover { text-decoration: underline; }
+    [hidden] { display: none !important; }
+  </style>
 </head>
-
 <body>
-    <p><a href="/">← All playlists</a> <button type="button" id="log-out">Log out</button></p>
-    <p id="status" role="status">Loading...</p>
+  <p><a href="/">← All playlists</a> <button type="button" id="log-out">Log out</button></p>
+  <p id="status" role="status">Loading...</p>
 
-    <main id="lesson" hidden>
-        <h1 id="title"></h1>
-        <div id="playlist"></div>
-        <video controls preload="metadata" id="video-player"></video>
-        <div id="transcript"></div>
-        <label>
-            When the video ends:
-            <select id="end-action">
-                <option value="next">Play the next video</option>
-                <option value="pause">Stop here</option>
-                <option value="repeat">Replay this video</option>
-            </select>
-        </label>
-        <label>
-            <input type="checkbox" id="loop-clip" />
-            Loop clip
-        </label>
-        <div id="clips"></div>
-    </main>
+  <main id="lesson" hidden>
+    <h1 id="title"></h1>
+    <div id="playlist"></div>
+    <video controls playsinline preload="metadata" id="video-player"></video>
 
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-    <script type="module" src="watch.js"></script>
+    <label>
+      Video slow or not working? Load it from your device:
+      <input type="file" id="local-file" accept="video/*,.mp4" />
+    </label>
+    <p id="source-note" role="status"></p>
+
+    <label>
+      When the video ends:
+      <select id="end-action">
+        <option value="next">Play the next video</option>
+        <option value="pause">Stop here</option>
+        <option value="repeat">Replay this video</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="loop-clip" /> Loop clip</label>
+
+    <div id="clips"></div>
+    <div id="transcript"></div>
+  </main>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script type="module" src="/watch/watch.js"></script>
 </body>
-
 </html>
