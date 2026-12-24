@@ -3306,30 +3306,30 @@ expelled from that organization.
 
 857
 01:17:41,323 --> 01:17:45,159
-- Al, do you copy?
-- Are you all right?
+{John} Al, do you copy?
+{Al} Are you all right?
 
 858
 01:17:45,243 --> 01:17:48,537
-Yeah, I'm fine.
+{John} Yeah, I'm fine.
 
 859
 01:17:48,622 --> 01:17:50,665
-What-What was that?
+{Al} What-What was that?
 
 860
 01:17:50,749 --> 01:17:52,958
-- Remember that plastic explosive I told you about?
-- Yeah.
+{John} Remember that plastic explosive I told you about?
+{Al} Yeah.
 
 861
 01:17:53,043 --> 01:17:55,961
-There you go.
+{John} There you go.
 Is the building on fire?
 
 862
 01:17:56,046 --> 01:18:00,132
-No, but it's gonna need a paint-job
+{Al} No, but it's gonna need a paint-job
 and a shitload of screen doors.
 
 863
@@ -3339,17 +3339,17 @@ you got two with that blast.
 
 864
 01:18:02,260 --> 01:18:04,178
-Is that him?
+{Dwayne} Is that him?
 Is that him?
 
 865
 01:18:04,262 --> 01:18:06,180
-- Yes, sir.
-- Give me that.
+{Al} Yes, sir.
+{Dwayne} Give me that.
 
 866
 01:18:06,264 --> 01:18:09,558
-You listen to me, mister. I don't know
+{Dwayne} You listen to me, mister. I don't know
 who in the hell you think you are...
 
 867
@@ -3369,12 +3369,12 @@ and they're covered with glass.
 
 870
 01:18:20,278 --> 01:18:24,115
-Glass? Who gives a shit about glass?
+{John} Glass? Who gives a shit about glass?
 Who the fuck is this?
 
 871
 01:18:25,867 --> 01:18:28,327
-This is Deputy Chief of Police
+{Dwayne} This is Deputy Chief of Police
 Dwayne T. Robinson...
 
 872
@@ -3384,7 +3384,7 @@ of this situation.
 
 873
 01:18:30,580 --> 01:18:34,458
-Oh, you're in charge? Well, I got some
+{John} Oh, you're in charge? Well, I got some
 bad news for you, Dwayne.
 
 874
@@ -3394,12 +3394,12 @@ you're in charge of jack shit.
 
 875
 01:18:37,879 --> 01:18:40,923
-- You listen to me, you little asshole. I'm—
-- Asshole?
+{Dwayne} You listen to me, you little asshole. I'm—
+{John} Asshole?
 
 876
 01:18:41,007 --> 01:18:45,094
-I'm not the one who just got butt-fucked
+{John} I'm not the one who just got butt-fucked
 on national TV, Dwayne.
 
 877
@@ -3418,26 +3418,26 @@ and put the other guy back on!
 
 880
 01:18:56,898 --> 01:18:58,816
-Hey, Roy.
+{Al} Hey, Roy.
 How you feelin'?
 
 881
 01:18:58,900 --> 01:19:01,318
-Pretty fuckin' unappreciated, Al.
+{John} Pretty fuckin' unappreciated, Al.
 
 882
 01:19:01,403 --> 01:19:05,614
-Hey, look. I love you.
-So do a lot ofthe other guys.
+{Al} Hey, look. I love you.
+So do a lot of the other guys.
 
 883
 01:19:05,699 --> 01:19:10,286
-So you hang in there, man.
+{Al} So you hang in there, man.
 You hear me? You hang in there.
 
 884
 01:19:12,164 --> 01:19:14,665
-Yeah, thanks, partner.
+{John} Yeah, thanks, partner.
 
 886
 01:19:19,337 --> 01:19:21,756

@@ -3627,32 +3627,32 @@
   {
     "start": 4661.323,
     "end": 4665.159,
-    "text": "- Al, do you copy? - Are you all right?"
+    "text": "{John} Al, do you copy? {Al} Are you all right?"
   },
   {
     "start": 4665.243,
     "end": 4668.537,
-    "text": "Yeah, I'm fine."
+    "text": "{John} Yeah, I'm fine."
   },
   {
     "start": 4668.622,
     "end": 4670.665,
-    "text": "What-What was that?"
+    "text": "{Al} What-What was that?"
   },
   {
     "start": 4670.749,
     "end": 4672.958,
-    "text": "- Remember that plastic explosive I told you about? - Yeah."
+    "text": "{John} Remember that plastic explosive I told you about? {Al} Yeah."
   },
   {
     "start": 4673.043,
     "end": 4675.961,
-    "text": "There you go. Is the building on fire?"
+    "text": "{John} There you go. Is the building on fire?"
   },
   {
     "start": 4676.046,
     "end": 4680.132,
-    "text": "No, but it's gonna need a paint-job and a shitload of screen doors."
+    "text": "{Al} No, but it's gonna need a paint-job and a shitload of screen doors."
   },
   {
     "start": 4680.217,
@@ -3662,17 +3662,17 @@
   {
     "start": 4682.26,
     "end": 4684.178,
-    "text": "Is that him? Is that him?"
+    "text": "{Dwayne} Is that him? Is that him?"
   },
   {
     "start": 4684.262,
     "end": 4686.18,
-    "text": "- Yes, sir. - Give me that."
+    "text": "{Al} Yes, sir. {Dwayne} Give me that."
   },
   {
     "start": 4686.264,
     "end": 4689.558,
-    "text": "You listen to me, mister. I don't know who in the hell you think you are..."
+    "text": "{Dwayne} You listen to me, mister. I don't know who in the hell you think you are..."
   },
   {
     "start": 4689.643,
@@ -3692,12 +3692,12 @@
   {
     "start": 4700.278,
     "end": 4704.115,
-    "text": "Glass? Who gives a shit about glass? Who the fuck is this?"
+    "text": "{John} Glass? Who gives a shit about glass? Who the fuck is this?"
   },
   {
     "start": 4705.867,
     "end": 4708.327,
-    "text": "This is Deputy Chief of Police Dwayne T. Robinson..."
+    "text": "{Dwayne} This is Deputy Chief of Police Dwayne T. Robinson..."
   },
   {
     "start": 4708.412,
@@ -3707,7 +3707,7 @@
   {
     "start": 4710.58,
     "end": 4714.458,
-    "text": "Oh, you're in charge? Well, I got some bad news for you, Dwayne."
+    "text": "{John} Oh, you're in charge? Well, I got some bad news for you, Dwayne."
   },
   {
     "start": 4714.543,
@@ -3717,12 +3717,12 @@
   {
     "start": 4717.879,
     "end": 4720.923,
-    "text": "- You listen to me, you little asshole. I'm— - Asshole?"
+    "text": "{Dwayne} You listen to me, you little asshole. I'm— {John} Asshole?"
   },
   {
     "start": 4721.007,
     "end": 4725.094,
-    "text": "I'm not the one who just got butt-fucked on national TV, Dwayne."
+    "text": "{John} I'm not the one who just got butt-fucked on national TV, Dwayne."
   },
   {
     "start": 4725.178,
@@ -3742,27 +3742,27 @@
   {
     "start": 4736.898,
     "end": 4738.816,
-    "text": "Hey, Roy. How you feelin'?"
+    "text": "{Al} Hey, Roy. How you feelin'?"
   },
   {
     "start": 4738.9,
     "end": 4741.318,
-    "text": "Pretty fuckin' unappreciated, Al."
+    "text": "{John} Pretty fuckin' unappreciated, Al."
   },
   {
     "start": 4741.403,
     "end": 4745.614,
-    "text": "Hey, look. I love you. So do a lot ofthe other guys."
+    "text": "{Al} Hey, look. I love you. So do a lot of the other guys."
   },
   {
     "start": 4745.699,
     "end": 4750.286,
-    "text": "So you hang in there, man. You hear me? You hang in there."
+    "text": "{Al} So you hang in there, man. You hear me? You hang in there."
   },
   {
     "start": 4752.164,
     "end": 4754.665,
-    "text": "Yeah, thanks, partner."
+    "text": "{John} Yeah, thanks, partner."
   },
   {
     "start": 4759.337,
