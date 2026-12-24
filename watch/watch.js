@@ -8,7 +8,7 @@ const $video = $("#video-player");
 const video = $video[0];
 const $endAction = $("#end-action");
 
-const $blur = $("#blur-text");
+const $blurMode = $("#blur-mode");
 
 // /watch/?playlist=unit-34&slug=34-br-pr-blends-1
 const params = new URLSearchParams(location.search);
@@ -441,7 +441,9 @@ $("#lesson").on("click", "#transcript p, #current-cue", function (event) {
   if (!$line.find(".word").length) return; // nothing to reveal
 
   // blurred line: pause and reveal it
-  if ($blur.prop("checked") && !$line.hasClass("revealed")) {
+  const isBlurred = $line.find(".word").css("filter") !== "none";
+
+  if (isBlurred) {
     video.pause();
     $line.addClass("revealed");
     return;
@@ -468,19 +470,24 @@ $endAction.on("change", () => {
 });
 
 try {
-  $blur.prop("checked", localStorage.getItem("blurText") === "yes");
+  $blurMode.val(localStorage.getItem("blurMode") || "none");
 } catch {}
 
 function applyBlur() {
-  const on = $blur.prop("checked");
-  $("#lesson").toggleClass("blurred", on);
-  $(".revealed").removeClass("revealed"); // hide revealed lines again
+  const mode = $blurMode.val();
+
+  $("#lesson")
+    .toggleClass("blurred", mode !== "none") // options 2 and 3
+    .toggleClass("show-current", mode === "current"); // option 3 only
+
+  $(".revealed").removeClass("revealed");
+
   try {
-    localStorage.setItem("blurText", on ? "yes" : "no");
+    localStorage.setItem("blurMode", mode);
   } catch {}
 }
 
-$blur.on("change", applyBlur);
+$blurMode.on("change", applyBlur);
 applyBlur();
 
 async function loadPlaylist() {

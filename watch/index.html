@@ -132,6 +132,12 @@
             filter: none;
         }
 
+        /* option 3: keep the current line readable */
+        .show-current p.active .word,
+        .show-current #current-cue .word {
+            filter: none;
+        }
+
         #jump-to-line {
             position: absolute;
             opacity: 0.8;
@@ -186,7 +192,14 @@
                 </label>
                 <label><input type="checkbox" id="loop-clip" /> Loop clip</label>
                 <label><input type="checkbox" id="loop-cue" /> Repeat this line</label>
-                <label><input type="checkbox" id="blur-text" /> Blur subtitles</label>
+                <label>
+                    Subtitles:
+                    <select id="blur-mode">
+                        <option value="none">Show all lines</option>
+                        <option value="all">Blur all lines</option>
+                        <option value="current">Show only the current line</option>
+                    </select>
+                </label>
 
                 <div id="clips"></div>
             </div>
