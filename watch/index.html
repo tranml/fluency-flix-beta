@@ -131,6 +131,14 @@
         .blurred .revealed .word {
             filter: none;
         }
+
+        #jump-to-line {
+            position: absolute;
+            opacity: 0.8;
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
     </style>
 </head>
 
@@ -152,11 +160,12 @@
 
             <div class="player">
                 <video controls playsinline preload="metadata" id="video-player"></video>
-                <p id="current-cue" hidden></p>
+                <p id="current-cue"></p>
             </div>
 
             <div class="side">
                 <div id="transcript" hidden></div>
+                <button type="button" id="jump-to-line" hidden>Show current line</button>
             </div>
 
             <div class="rest">

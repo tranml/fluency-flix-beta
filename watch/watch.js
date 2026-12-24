@@ -48,6 +48,25 @@ function scrollToLine(time) {
   }
 }
 
+function isInView($row) {
+  const $box = $("#transcript");
+
+  const boxTop = $box.offset().top; // distance from the top of the page
+  const boxBottom = boxTop + $box.outerHeight();
+
+  const rowTop = $row.offset().top;
+  const rowBottom = rowTop + $row.outerHeight();
+
+  // the 1px allows for rounding
+  return rowTop >= boxTop - 1 && rowBottom <= boxBottom + 1;
+}
+
+function updateJumpButton() {
+  const $row = $("#transcript p.active"); // the line being spoken
+  const show = $row.length > 0 && !isInView($row);
+  $("#jump-to-line").prop("hidden", !show);
+}
+
 // "https://media.speakfc.com/abc/My.Video.mp4" → "My.Video.mp4"
 const fileName = (item) =>
   item.fileUrl
@@ -136,6 +155,8 @@ async function loadTranscript(item, request) {
     $("#current-cue").removeClass("revealed");
 
     rows.forEach(($row, i) => $row.toggleClass("active", i === index));
+    updateJumpButton();
+
     $("#current-cue")
       .empty()
       .append(index < 0 ? "" : wordSpans(cues[index].text));
@@ -161,6 +182,9 @@ async function loadTranscript(item, request) {
       cues.findLast((cue) => t >= cue.start - 0.05 && t < cue.end) ?? repeating;
   });
 }
+
+$("#transcript").on("scroll", updateJumpButton);
+$("#jump-to-line").on("click", () => scrollToLine(video.currentTime));
 
 // ---------- videos ----------
 
@@ -272,6 +296,7 @@ $video.on("loadedmetadata", () => {
 // emptied: the video's source was cleared or changed
 $video.on("emptied", () => {
   $("#transcript, #current-cue").prop("hidden", true);
+  $("#jump-to-line").prop("hidden", true);
 });
 
 $video.on("error", () => {
