@@ -32,6 +32,14 @@ async function api(path) {
 
 const play = () => video.play()?.catch((error) => console.warn(error.message));
 
+// "https://media.speakfc.com/abc/My.Video.mp4" → "My.Video.mp4"
+const fileName = (item) =>
+  item.fileUrl
+    ? decodeURIComponent(
+        new URL(item.fileUrl, location.href).pathname.split("/").pop(),
+      )
+    : `${item.slug}.mp4`; // for videos without a fileUrl
+
 // ---------- clips ----------
 
 function playClip(clip, $bar) {
@@ -173,9 +181,11 @@ $("#local-file").on("change", async function () {
   this.value = ""; // so the same file can be picked again
   if (!file) return;
 
-  // "my-video (1).mp4" → "my-video"
-  const name = file.name.replace(/\.[^.]+$/, "").replace(/ \(\d+\)$/, "");
-  const item = videos.find((v) => v.slug === name);
+  // "My.Video (1).mp4" → "My.Video.mp4"
+  const name = file.name.replace(/ \(\d+\)(?=\.[^.]+$)/, "");
+
+  // check the current video first, then the rest of the playlist
+  const item = [currentItem, ...videos].find((v) => fileName(v) === name);
 
   if (!item) {
     $("#source-note").text(
