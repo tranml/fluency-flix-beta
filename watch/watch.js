@@ -132,6 +132,26 @@ async function loadTranscript(item, request) {
       .empty()
       .append(index < 0 ? "" : wordSpans(cues[index].text));
   });
+
+  let repeating = null; // the line being repeated
+
+  // the user jumped somewhere else: forget the old line
+  $video.on("seeking.cues", () => {
+    repeating = null;
+  });
+
+  $video.on("timeupdate.cues", () => {
+    const t = video.currentTime;
+
+    if ($("#loop-cue").prop("checked") && repeating && t >= repeating.end) {
+      video.currentTime = repeating.start; // play it again
+      return;
+    }
+
+    // the latest line that has started and not yet ended
+    repeating =
+      cues.findLast((cue) => t >= cue.start - 0.05 && t < cue.end) ?? repeating;
+  });
 }
 
 // ---------- videos ----------
