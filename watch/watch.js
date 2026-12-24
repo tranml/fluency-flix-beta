@@ -470,7 +470,7 @@ $endAction.on("change", () => {
 });
 
 try {
-  $blurMode.val(localStorage.getItem("blurMode") || "none");
+  $blurMode.val(localStorage.getItem("blurMode") || "all");
 } catch {}
 
 function applyBlur() {
