@@ -48,6 +48,9 @@ function playClip(clip, $bar) {
   $video.off(".range");
   $("#clips progress").val(0);
 
+  savePosition(); // keep their place before jumping
+  practiceClip = clip;
+
   video.currentTime = clip.start;
   play();
 
@@ -157,6 +160,11 @@ async function loadTranscript(item, request) {
 // ---------- videos ----------
 
 async function selectVideo(item) {
+  savePosition(); // the video they are leaving
+  hideResume();
+  practiceClip = null;
+  checkResume = true;
+
   const request = ++selection;
   currentItem = item;
 
@@ -291,6 +299,101 @@ $video.on("ended", async () => {
   }
 });
 
+// ---------- resume ----------
+
+let practiceClip = null; // clip being practiced: don't save its position
+let resumeAt = null; // saved time we're offering
+let checkResume = false; // offer once each time a video is selected
+let lastSaved = 0;
+
+const userKey = (name) => `${name}:${auth.currentUser?.uid}`;
+const positionKey = () => `${userKey("resume")}:${currentItem.slug}`;
+const lastVideoKey = () => `${userKey("last")}:${playlist}`;
+
+function read(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function write(key, value) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {}
+}
+
+function savePosition() {
+  // nothing loaded, or still waiting for the student's choice
+  if (
+    !auth.currentUser ||
+    !currentItem ||
+    !video.readyState ||
+    resumeAt !== null
+  )
+    return;
+
+  const t = video.currentTime;
+  if (practiceClip) {
+    if (t >= practiceClip.start - 0.5 && t <= practiceClip.end + 5) return;
+    practiceClip = null; // they moved on to normal watching
+  }
+
+  const almostDone = t > video.duration - 15;
+  write(positionKey(), almostDone ? null : t);
+  lastSaved = Date.now();
+}
+
+function hideResume() {
+  resumeAt = null;
+  $("#resume").prop("hidden", true);
+}
+
+$video.on("timeupdate", () => {
+  if (!video.paused && Date.now() - lastSaved > 5000) savePosition();
+});
+$video.on("pause", savePosition);
+$video.on("ended", () => write(positionKey(), null));
+window.addEventListener("pagehide", savePosition);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) savePosition();
+});
+
+$video.on("play", () => {
+  hideResume(); // pressing play means "start from here"
+  write(lastVideoKey(), currentItem.slug);
+});
+
+$video.on("loadedmetadata", () => {
+  if (!checkResume) return;
+  checkResume = false;
+
+  const saved = Number(read(positionKey()));
+  if (saved < 10 || saved > video.duration - 15) return;
+  if (!video.paused || video.currentTime > 1) return; // already watching
+
+  resumeAt = saved;
+  const minutes = Math.floor(saved / 60);
+  const seconds = String(Math.floor(saved % 60)).padStart(2, "0");
+  $("#resume-text").text(`Continue from ${minutes}:${seconds}?`);
+  $("#resume").prop("hidden", false);
+});
+
+$("#resume-yes").on("click", () => {
+  const time = resumeAt;
+  hideResume();
+  video.currentTime = time;
+  play();
+});
+
+$("#resume-no").on("click", () => {
+  write(positionKey(), null);
+  hideResume();
+  video.currentTime = 0;
+  play();
+});
+
 // ---------- page ----------
 
 $("#lesson").on("click", "#transcript p, #current-cue", function (event) {
@@ -362,7 +465,8 @@ async function loadPlaylist() {
       );
 
     $("#lesson").prop("hidden", false);
-    const first = videos.find((v) => v.slug === slug) ?? videos[0];
+    const wanted = slug ?? read(lastVideoKey());
+    const first = videos.find((v) => v.slug === wanted) ?? videos[0];
     if (first) await selectVideo(first);
     else $("#status").text("This playlist is empty.");
   } catch (error) {

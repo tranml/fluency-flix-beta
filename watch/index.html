@@ -142,39 +142,45 @@
         <h1 id="title"></h1>
         <div id="playlist"></div>
 
+        <div id="resume" hidden>
+            <span id="resume-text"></span>
+            <button type="button" id="resume-yes">Continue</button>
+            <button type="button" id="resume-no">Start over</button>
+        </div>
+
         <div class="columns">
-            
-                <div class="player">
-                    <video controls playsinline preload="metadata" id="video-player"></video>
-                    <p id="current-cue" hidden></p>
-                </div>
 
-                <div class="side">
-                    <div id="transcript" hidden></div>
-                </div>
+            <div class="player">
+                <video controls playsinline preload="metadata" id="video-player"></video>
+                <p id="current-cue" hidden></p>
+            </div>
 
-                <div class="rest">
-                    <label>
-                        Video slow or not working? Load it from your device:
-                        <input type="file" id="local-file" accept="video/*,.mp4" />
-                    </label>
+            <div class="side">
+                <div id="transcript" hidden></div>
+            </div>
 
-                    <p id="source-note" role="status"></p>
+            <div class="rest">
+                <label>
+                    Video slow or not working? Load it from your device:
+                    <input type="file" id="local-file" accept="video/*,.mp4" />
+                </label>
 
-                    <label>
-                        When the video ends:
-                        <select id="end-action">
-                            <option value="next">Play the next video</option>
-                            <option value="pause">Stop here</option>
-                            <option value="repeat">Replay this video</option>
-                        </select>
-                    </label>
-                    <label><input type="checkbox" id="loop-clip" /> Loop clip</label>
-                    <label><input type="checkbox" id="loop-cue" /> Repeat this line</label>
-                    <label><input type="checkbox" id="blur-text" /> Blur subtitles</label>
+                <p id="source-note" role="status"></p>
 
-                    <div id="clips"></div>
-                </div>            
+                <label>
+                    When the video ends:
+                    <select id="end-action">
+                        <option value="next">Play the next video</option>
+                        <option value="pause">Stop here</option>
+                        <option value="repeat">Replay this video</option>
+                    </select>
+                </label>
+                <label><input type="checkbox" id="loop-clip" /> Loop clip</label>
+                <label><input type="checkbox" id="loop-cue" /> Repeat this line</label>
+                <label><input type="checkbox" id="blur-text" /> Blur subtitles</label>
+
+                <div id="clips"></div>
+            </div>
         </div>
     </main>
 
