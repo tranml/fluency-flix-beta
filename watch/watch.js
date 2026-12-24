@@ -273,17 +273,28 @@ $video.on("ended", async () => {
 
 // ---------- page ----------
 
-$("#transcript, #current-cue").on("click", ".word", function () {
-  const $line = $(this).closest("p, #current-cue");
+$("#lesson").on("click", "#transcript p, #current-cue", function (event) {
+  const $target = $(event.target);
+  const $line = $(this);
+
+  if ($target.is(".time")) return; // the timestamp still jumps and plays
+  if (!$line.find(".word").length) return; // nothing to reveal
+
+  // blurred line: pause and reveal it
   if ($blur.prop("checked") && !$line.hasClass("revealed")) {
+    video.pause();
     $line.addClass("revealed");
-    return; // first tap only reveals
+    return;
   }
-  const word = $(this)
-    .text()
-    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-  video.pause();
-  console.log("Look up:", word);
+
+  // readable line: pause and look up the word
+  if ($target.is(".word")) {
+    const word = $target
+      .text()
+      .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    video.pause();
+    console.log("Look up:", word);
+  }
 });
 
 try {
