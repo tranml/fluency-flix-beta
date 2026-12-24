@@ -8,6 +8,8 @@ const $video = $("#video-player");
 const video = $video[0];
 const $endAction = $("#end-action");
 
+const $blur = $("#blur-text");
+
 // /watch/?playlist=unit-34&slug=34-br-pr-blends-1
 const params = new URLSearchParams(location.search);
 const playlist = params.get("playlist");
@@ -123,6 +125,7 @@ async function loadTranscript(item, request) {
     const index = cues.findIndex((cue) => t >= cue.start && t < cue.end);
     if (index === shown) return; // same line, nothing to change
     shown = index;
+    $("#current-cue").removeClass("revealed");
 
     rows.forEach(($row, i) => $row.toggleClass("active", i === index));
     $("#current-cue")
@@ -271,6 +274,11 @@ $video.on("ended", async () => {
 // ---------- page ----------
 
 $("#transcript, #current-cue").on("click", ".word", function () {
+  const $line = $(this).closest("p, #current-cue");
+  if ($blur.prop("checked") && !$line.hasClass("revealed")) {
+    $line.addClass("revealed");
+    return; // first tap only reveals
+  }
   const word = $(this)
     .text()
     .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
@@ -287,6 +295,22 @@ $endAction.on("change", () => {
     localStorage.setItem("endAction", $endAction.val());
   } catch {}
 });
+
+try {
+  $blur.prop("checked", localStorage.getItem("blurText") === "yes");
+} catch {}
+
+function applyBlur() {
+  const on = $blur.prop("checked");
+  $("#lesson").toggleClass("blurred", on);
+  $(".revealed").removeClass("revealed"); // hide revealed lines again
+  try {
+    localStorage.setItem("blurText", on ? "yes" : "no");
+  } catch {}
+}
+
+$blur.on("change", applyBlur);
+applyBlur();
 
 async function loadPlaylist() {
   try {

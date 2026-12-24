@@ -79,6 +79,19 @@
             text-align: center;
             font-size: 1.2rem;
         }
+
+        .word {
+            display: inline-block;
+        }
+
+        /* helps the blur work consistently */
+        .blurred .word {
+            filter: blur(6px);
+        }
+
+        .blurred .revealed .word {
+            filter: none;
+        }
     </style>
 </head>
 
@@ -107,6 +120,7 @@
             </select>
         </label>
         <label><input type="checkbox" id="loop-clip" /> Loop clip</label>
+        <label><input type="checkbox" id="blur-text" /> Blur subtitles</label>
 
         <div id="clips"></div>
         <div id="transcript" hidden></div>
