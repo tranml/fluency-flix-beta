@@ -34,6 +34,20 @@ async function api(path) {
 
 const play = () => video.play()?.catch((error) => console.warn(error.message));
 
+// put the line spoken at this time at the top of the transcript
+function scrollToLine(time) {
+  const $box = $("#transcript");
+  const row = $box
+    .children()
+    .toArray()
+    .find((p) => Number(p.dataset.end) > time + 0.1);
+
+  if (row) {
+    const top = $box.scrollTop() + $(row).offset().top - $box.offset().top;
+    $box.stop().animate({ scrollTop: top }, 300);
+  }
+}
+
 // "https://media.speakfc.com/abc/My.Video.mp4" → "My.Video.mp4"
 const fileName = (item) =>
   item.fileUrl
@@ -54,18 +68,7 @@ function playClip(clip, $bar) {
   video.currentTime = clip.start;
   play();
 
-  const $box = $("#transcript");
-
-  // the first line that is still being spoken when the clip starts
-  const row = $box
-    .children()
-    .toArray()
-    .find((p) => Number(p.dataset.end) > clip.start + 0.1);
-
-  if (row) {
-    const top = $box.scrollTop() + $(row).offset().top - $box.offset().top;
-    $box.stop().animate({ scrollTop: top }, 300);
-  }
+  scrollToLine(clip.start);
 
   $video.on("timeupdate.range", () => {
     const percent =
@@ -120,6 +123,8 @@ async function loadTranscript(item, request) {
     return $("<p>", { "data-end": cue.end }).append($time, words);
   });
   $("#transcript").empty().append(rows);
+
+  if (video.currentTime > 0) scrollToLine(video.currentTime);
 
   let shown = -1;
 
@@ -391,6 +396,7 @@ $("#resume-yes").on("click", () => {
   hideResume();
   video.currentTime = time;
   play();
+  scrollToLine(time);
 });
 
 $("#resume-no").on("click", () => {
