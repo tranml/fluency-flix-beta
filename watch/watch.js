@@ -435,31 +435,58 @@ $("#resume-no").on("click", () => {
 
 let startedAt = null; // when the timer started (null = not running)
 let timedSlug = null; // the video being timed
-let sessionTotal = 0; // only for testing
+
+let timedUid = null; // the student being timed
 
 function startTimer() {
-  if (startedAt !== null || !currentItem) return; // already running
-  startedAt = performance.now(); // milliseconds, unaffected by clock changes
+  if (startedAt !== null || !currentItem || !auth.currentUser) return;
+  startedAt = performance.now();
   timedSlug = currentItem.slug;
+  timedUid = auth.currentUser.uid; // still known if they log out
+}
+
+// save the time so far, and keep the timer running
+function flushTimer() {
+  if (startedAt === null) return;
+  const now = performance.now();
+  addWatchTime(timedSlug, (now - startedAt) / 1000);
+  startedAt = now;
 }
 
 function stopTimer() {
-  if (startedAt === null) return; // not running
-  const seconds = (performance.now() - startedAt) / 1000;
+  flushTimer();
   startedAt = null;
-  addWatchTime(timedSlug, seconds);
 }
 
-// in stage 2, this will save to localStorage
+const watchKey = (uid) => `watch:${uid}`;
+const today = () => new Date().toLocaleDateString("en-CA"); // "2026-12-25", local date
+
+function loadWatchTime(uid) {
+  try {
+    return JSON.parse(localStorage.getItem(watchKey(uid))) || {};
+  } catch {
+    return {}; // blocked or damaged storage
+  }
+}
+
 function addWatchTime(slug, seconds) {
-  sessionTotal += seconds;
-  console.log(
-    `${slug}: +${seconds.toFixed(1)}s (total ${sessionTotal.toFixed(1)}s)`,
-  );
+  const data = loadWatchTime(timedUid);
+  const date = today();
+
+  data[date] ??= {};
+  data[date][slug] = (Number(data[date][slug]) || 0) + seconds; // add, don't overwrite
+
+  try {
+    localStorage.setItem(watchKey(timedUid), JSON.stringify(data));
+    // console.log(data);
+  } catch {}
 }
 
 $video.on("playing", startTimer);
 $video.on("pause waiting ended emptied error", stopTimer);
+$video.on("timeupdate", () => {
+  if (startedAt !== null && performance.now() - startedAt >= 5000) flushTimer();
+});
 window.addEventListener("pagehide", stopTimer);
 
 // ---------- page ----------
