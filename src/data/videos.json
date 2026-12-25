@@ -2,11 +2,46 @@
     {
         "id": 1,
         "slug": "34-br-pr-blends-1",
-        "fileUrl": "https://media.speakfc.com/34-br-pr-blends/34-br-pr-blends-1.mp4"
+        "fileUrl": "https://media.speakfc.com/34-br-pr-blends/34-br-pr-blends-1.mp4",
+        "title": "34. Br and Pr Blends part 1/5",
+        "localTitle": "Part 1",
+        "clips": [],
+        "poster": ""
     },
     {
         "id": 2,
         "slug": "34-br-pr-blends-2",
-        "fileUrl": "https://media.speakfc.com/34-br-pr-blends/34-br-pr-blends-2.mp4"
+        "fileUrl": "https://media.speakfc.com/34-br-pr-blends/34-br-pr-blends-2.mp4",
+        "title": "34. Br and Pr Blends part 2/5",
+        "localTitle": "Part 2",
+        "clips": [],
+        "poster": ""
+    },
+    {
+        "id": 3,
+        "slug": "ticket-on-the-train-ms",
+        "fileUrl": "https://media.speakfc.com/ticket-on-the-train/ticket-on-the-train-ms.mp3",
+        "title": "Ticket on The Train MS",
+        "localTitle": "Mini Story",
+        "clips": [],
+        "poster": ""
+    },
+    {
+        "id": 4,
+        "slug": "die-hard-1988-mp4",
+        "fileUrl": "https://media.speakfc.com/ticket-on-the-train/Die.Hard.BluRay.1080p.x264.5.1.Judas.mp4",
+        "title": "Die Hard 1988",
+        "localTitle": "Die Hard 1988",
+        "clips": [],
+        "poster": ""
+    },
+    {
+        "id": 5,
+        "slug": "787-1-prologue",
+        "fileUrl": "https://media.speakfc.com/787/787-1-prologue.mp3",
+        "title": "Baby's First Christmas: Prologue",
+        "localTitle": "1. Prologue",
+        "clips": [],
+        "poster": ""
     }
 ]

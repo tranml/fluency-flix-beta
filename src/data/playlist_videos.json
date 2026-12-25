@@ -13,5 +13,19 @@
         "playlistSlug": "pronunciation",
         "videoSlug": "34-br-pr-blends-1",
         "position": 1
+    },
+    {
+        "playlistSlug": "ticket-on-the-train",
+        "videoSlug": "ticket-on-the-train-ms",
+        "position": 1
+    },
+    {
+        "playlistSlug": "die-hard-1988",
+        "videoSlug": "die-hard-1988-mp4",
+        "position": 1
+    },
+    {
+        "playlistSlug": "baby-s-first-christmas",
+        "videoSlug": "787-1-prologue"
     }
 ]

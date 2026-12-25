@@ -13,5 +13,20 @@
         "categorySlug": "speaking",
         "playlistSlug": "pronunciation",
         "position": 2
+    },
+    {
+        "categorySlug": "learn-real-english",
+        "playlistSlug": "ticket-on-the-train",
+        "position": 11
+    },
+    {
+        "categorySlug": "the-movie-technique",
+        "playlistSlug": "die-hard-1988",
+        "position": 1
+    },
+    {
+        "categorySlug": "this-american-life",
+        "playlistSlug": "baby-s-first-christmas",
+        "position": 787
     }
 ]
