@@ -431,6 +431,37 @@ $("#resume-no").on("click", () => {
   play();
 });
 
+// ---------- watch time ----------
+
+let startedAt = null; // when the timer started (null = not running)
+let timedSlug = null; // the video being timed
+let sessionTotal = 0; // only for testing
+
+function startTimer() {
+  if (startedAt !== null || !currentItem) return; // already running
+  startedAt = performance.now(); // milliseconds, unaffected by clock changes
+  timedSlug = currentItem.slug;
+}
+
+function stopTimer() {
+  if (startedAt === null) return; // not running
+  const seconds = (performance.now() - startedAt) / 1000;
+  startedAt = null;
+  addWatchTime(timedSlug, seconds);
+}
+
+// in stage 2, this will save to localStorage
+function addWatchTime(slug, seconds) {
+  sessionTotal += seconds;
+  console.log(
+    `${slug}: +${seconds.toFixed(1)}s (total ${sessionTotal.toFixed(1)}s)`,
+  );
+}
+
+$video.on("playing", startTimer);
+$video.on("pause waiting ended emptied error", stopTimer);
+window.addEventListener("pagehide", stopTimer);
+
 // ---------- page ----------
 
 $("#lesson").on("click", "#transcript p, #current-cue", function (event) {
