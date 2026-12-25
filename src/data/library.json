@@ -1,0 +1,220 @@
+{
+    "categories": [
+        {
+            "slug": "learn-real-english",
+            "title": "Learn Real English"
+        },
+        {
+            "slug": "consonant-blends",
+            "title": "Consonant blends"
+        },
+        {
+            "slug": "speaking",
+            "title": "Speaking"
+        },
+        {
+            "slug": "the-movie-technique",
+            "title": "The Movie Technique"
+        },
+        {
+            "slug": "this-american-life",
+            "title": "This American Life"
+        }
+    ],
+    "playlists": [
+        {
+            "slug": "unit-34",
+            "title": "Unit 34: br and pr blends"
+        },
+        {
+            "slug": "pronunciation",
+            "title": "Pronunciation"
+        },
+        {
+            "slug": "ticket-on-the-train",
+            "title": "Ticket on The Train"
+        },
+        {
+            "slug": "die-hard-1988",
+            "title": "Die Hard 1988"
+        },
+        {
+            "slug": "baby-s-first-christmas",
+            "title": "Baby's First Christmas"
+        }
+    ],
+    "videos": [
+        {
+            "id": 1,
+            "slug": "34-br-pr-blends-1",
+            "fileUrl": "https://media.speakfc.com/34-br-pr-blends/34-br-pr-blends-1.mp4",
+            "title": "34. Br and Pr Blends part 1/5",
+            "localTitle": "Part 1",
+            "clips": [
+                {
+                    "id": 1,
+                    "videoSlug": "34-br-pr-blends-1",
+                    "title": "Remember to Push the R",
+                    "start": 96.261699,
+                    "end": 113.663039
+                },
+                {
+                    "id": 2,
+                    "videoSlug": "34-br-pr-blends-1",
+                    "title": "how to pronounce pr sound",
+                    "start": 90.76,
+                    "end": 95.77
+                }
+            ],
+            "poster": ""
+        },
+        {
+            "id": 2,
+            "slug": "34-br-pr-blends-2",
+            "fileUrl": "https://media.speakfc.com/34-br-pr-blends/34-br-pr-blends-2.mp4",
+            "title": "34. Br and Pr Blends part 2/5",
+            "localTitle": "Part 2",
+            "clips": [
+                {
+                    "id": 3,
+                    "videoSlug": "34-br-pr-blends-2",
+                    "title": "how to pronounce br sound faster",
+                    "start": 10.67,
+                    "end": 17.65
+                },
+                {
+                    "id": 4,
+                    "videoSlug": "34-br-pr-blends-2",
+                    "title": "how to pronounce pr sound faster",
+                    "start": 30.76,
+                    "end": 35.77
+                }
+            ],
+            "poster": ""
+        },
+        {
+            "id": 3,
+            "slug": "ticket-on-the-train-ms",
+            "fileUrl": "https://media.speakfc.com/ticket-on-the-train/ticket-on-the-train-ms.mp3",
+            "title": "Ticket on The Train MS",
+            "localTitle": "Mini Story",
+            "clips": [
+                {
+                    "id": 5,
+                    "videoSlug": "ticket-on-the-train-ms",
+                    "title": "The Mini Story",
+                    "start": 11.834546,
+                    "end": 85.467947
+                },
+                {
+                    "id": 6,
+                    "videoSlug": "ticket-on-the-train-ms",
+                    "title": "1. Brian the dog has a chip on his shoulder.",
+                    "start": 127.221115,
+                    "end": 225.640144
+                },
+                {
+                    "id": 7,
+                    "videoSlug": "ticket-on-the-train-ms",
+                    "title": "2. He just got fired from his job as a bus driver.",
+                    "start": 227,
+                    "end": 2018.142
+                }
+            ],
+            "poster": ""
+        },
+        {
+            "id": 4,
+            "slug": "die-hard-1988-mp4",
+            "fileUrl": "https://media.speakfc.com/ticket-on-the-train/Die.Hard.BluRay.1080p.x264.5.1.Judas.mp4",
+            "title": "Die Hard 1988",
+            "localTitle": "Die Hard 1988",
+            "clips": [
+                {
+                    "id": 8,
+                    "videoSlug": "die-hard-1988-mp4",
+                    "title": "Glass? Who gives a shit about glass?",
+                    "start": 4661.767311,
+                    "end": 4754.991085
+                }
+            ],
+            "poster": ""
+        },
+        {
+            "id": 5,
+            "slug": "787-1-prologue",
+            "fileUrl": "https://media.speakfc.com/787/787-1-prologue.mp3",
+            "title": "Baby's First Christmas: Prologue",
+            "localTitle": "1. Prologue",
+            "clips": [],
+            "poster": ""
+        }
+    ],
+    "category_playlists": [
+        {
+            "categorySlug": "consonant-blends",
+            "playlistSlug": "unit-34",
+            "position": 1
+        },
+        {
+            "categorySlug": "speaking",
+            "playlistSlug": "unit-34",
+            "position": 1
+        },
+        {
+            "categorySlug": "speaking",
+            "playlistSlug": "pronunciation",
+            "position": 2
+        },
+        {
+            "categorySlug": "learn-real-english",
+            "playlistSlug": "ticket-on-the-train",
+            "position": 11
+        },
+        {
+            "categorySlug": "the-movie-technique",
+            "playlistSlug": "die-hard-1988",
+            "position": 1
+        },
+        {
+            "slug": "this-american-life",
+            "title": "This American Life"
+        },
+        {
+            "categorySlug": "this-american-life",
+            "playlistSlug": "baby-s-first-christmas",
+            "position": 787
+        }
+    ],
+    "playlist_videos": [
+        {
+            "playlistSlug": "unit-34",
+            "videoSlug": "34-br-pr-blends-1",
+            "position": 1
+        },
+        {
+            "playlistSlug": "unit-34",
+            "videoSlug": "34-br-pr-blends-2",
+            "position": 2
+        },
+        {
+            "playlistSlug": "pronunciation",
+            "videoSlug": "34-br-pr-blends-1",
+            "position": 1
+        },
+        {
+            "playlistSlug": "ticket-on-the-train",
+            "videoSlug": "ticket-on-the-train-ms",
+            "position": 1
+        },
+        {
+            "playlistSlug": "die-hard-1988",
+            "videoSlug": "die-hard-1988-mp4",
+            "position": 1
+        },
+        {
+            "playlistSlug": "baby-s-first-christmas",
+            "videoSlug": "787-1-prologue"
+        }
+    ]
+}
