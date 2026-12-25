@@ -527,6 +527,32 @@ try {
 } catch {}
 setSpeed(savedSpeed);
 
+const $showTranscript = $("#show-transcript");
+
+function applyTranscript() {
+  const show = $showTranscript.prop("checked");
+
+  $(".side").prop("hidden", !show);
+  $(".columns").toggleClass("no-transcript", !show);
+
+  // it couldn't scroll while hidden, so catch up now
+  if (show && video.currentTime > 0) scrollToLine(video.currentTime);
+
+  try {
+    localStorage.setItem("showTranscript", show ? "yes" : "no");
+  } catch {}
+}
+
+try {
+  $showTranscript.prop(
+    "checked",
+    localStorage.getItem("showTranscript") !== "no",
+  );
+} catch {}
+
+$showTranscript.on("change", applyTranscript);
+applyTranscript();
+
 async function loadPlaylist() {
   try {
     const data = await api(`/api/playlists/${encodeURIComponent(playlist)}`);

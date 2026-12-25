@@ -167,6 +167,8 @@
             opacity: 0.3;
             cursor: default;
         }
+
+        .columns.no-transcript { grid-template-columns: minmax(0, 1fr); }
     </style>
 </head>
 
@@ -213,6 +215,7 @@
                 </label>
                 <label><input type="checkbox" id="loop-clip" /> Loop clip</label>
                 <label><input type="checkbox" id="loop-cue" /> Repeat this line</label>
+                <label><input type="checkbox" id="show-transcript" checked /> Show transcript</label>
                 <label>
                     Subtitles:
                     <select id="blur-mode">
