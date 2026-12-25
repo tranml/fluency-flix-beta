@@ -144,6 +144,29 @@
             left: 50%;
             transform: translateX(-50%);
         }
+
+        .speed {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 8px 16px;
+            margin: 8px 0;
+        }
+
+        .speed button {
+            min-width: 48px;
+            font-size: 1.25rem;
+            border: 0;
+            background: none;
+            cursor: pointer;
+        }
+
+        .speed button:disabled {
+            opacity: 0.3;
+            cursor: default;
+        }
     </style>
 </head>
 
@@ -162,7 +185,6 @@
         </div>
 
         <div class="columns">
-
             <div class="player">
                 <video controls playsinline preload="metadata" id="video-player"></video>
                 <p id="current-cue"></p>
@@ -199,6 +221,12 @@
                         <option value="current">Show only the current line</option>
                     </select>
                 </label>
+
+                <div class="speed">
+                    <button type="button" id="slower" aria-label="Slower">−</button>
+                    <span id="speed-value" aria-live="polite">1.00</span>
+                    <button type="button" id="faster" aria-label="Faster">+</button>
+                </div>
 
                 <div id="clips"></div>
             </div>

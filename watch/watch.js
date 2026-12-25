@@ -490,6 +490,43 @@ function applyBlur() {
 $blurMode.on("change", applyBlur);
 applyBlur();
 
+const MIN_SPEED = 0.5;
+const MAX_SPEED = 2;
+const SPEED_STEP = 0.05;
+
+function setSpeed(rate) {
+  const speed = Math.min(MAX_SPEED, Math.max(MIN_SPEED, rate)); // stay in range
+  video.defaultPlaybackRate = speed; // kept when the video source changes
+  video.playbackRate = speed;
+  showSpeed(speed);
+}
+
+function showSpeed(speed) {
+  $("#speed-value").text(speed.toFixed(2));
+  $("#slower").prop("disabled", speed <= MIN_SPEED);
+  $("#faster").prop("disabled", speed >= MAX_SPEED);
+}
+
+$("#slower").on("click", () => setSpeed(video.playbackRate - SPEED_STEP));
+$("#faster").on("click", () => setSpeed(video.playbackRate + SPEED_STEP));
+
+// also catches changes made in the video's own speed menu
+$video.on("ratechange", () => {
+  const speed = video.playbackRate;
+  video.defaultPlaybackRate = speed;
+  showSpeed(speed);
+  try {
+    localStorage.setItem("speed", speed);
+  } catch {}
+});
+
+// restore the saved speed
+let savedSpeed = 1;
+try {
+  savedSpeed = Number(localStorage.getItem("speed")) || 1;
+} catch {}
+setSpeed(savedSpeed);
+
 async function loadPlaylist() {
   try {
     const data = await api(`/api/playlists/${encodeURIComponent(playlist)}`);
