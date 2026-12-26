@@ -463,22 +463,33 @@ const today = () => new Date().toLocaleDateString("en-CA"); // "2026-12-25", loc
 
 function loadWatchTime(uid) {
   try {
-    return JSON.parse(localStorage.getItem(watchKey(uid))) || {};
+    const data = JSON.parse(localStorage.getItem(watchKey(uid)));
+    if (Array.isArray(data)) return data;
+
+    // old format: { date: { slug: seconds } }
+    return Object.entries(data ?? {}).flatMap(([date, videos]) =>
+      Object.entries(videos).map(([videoSlug, seconds]) => ({
+        date,
+        videoSlug,
+        seconds,
+      })),
+    );
   } catch {
-    return {}; // blocked or damaged storage
+    return []; // blocked or damaged storage
   }
 }
 
 function addWatchTime(slug, seconds) {
-  const data = loadWatchTime(timedUid);
+  const rows = loadWatchTime(timedUid);
   const date = today();
 
-  data[date] ??= {};
-  data[date][slug] = (Number(data[date][slug]) || 0) + seconds; // add, don't overwrite
+  // one row per day and video
+  const row = rows.find((r) => r.date === date && r.videoSlug === slug);
+  if (row) row.seconds += seconds;
+  else rows.push({ date, videoSlug: slug, seconds });
 
   try {
-    localStorage.setItem(watchKey(timedUid), JSON.stringify(data));
-    // console.log(data);
+    localStorage.setItem(watchKey(timedUid), JSON.stringify(rows));
   } catch {}
 
   showWatchTime();
@@ -494,20 +505,11 @@ function formatTime(seconds) {
 function showWatchTime() {
   if (!auth.currentUser || !currentItem) return;
 
-  const data = loadWatchTime(auth.currentUser.uid);
-  const slug = currentItem.slug;
+  const rows = loadWatchTime(auth.currentUser.uid);
+  const sum = (list) => list.reduce((total, r) => total + r.seconds, 0);
 
-  // all videos, today only
-  const todayTotal = Object.values(data[today()] ?? {}).reduce(
-    (sum, s) => sum + s,
-    0,
-  );
-
-  // this video, all dates
-  const videoTotal = Object.values(data).reduce(
-    (sum, day) => sum + (day[slug] ?? 0),
-    0,
-  );
+  const todayTotal = sum(rows.filter((r) => r.date === today()));
+  const videoTotal = sum(rows.filter((r) => r.videoSlug === currentItem.slug));
 
   $("#watch-total").text(
     `Today: ${formatTime(todayTotal)} · This video: ${formatTime(videoTotal)}`,
