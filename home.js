@@ -21,9 +21,9 @@ function nextPage() {
   const next = new URLSearchParams(location.search).get("next");
   if (!next) return null;
   const url = new URL(next, location.origin);
-  return url.origin === location.origin && url.pathname.startsWith("/watch/")
-    ? url.href
-    : null;
+  const allowed =
+    url.pathname.startsWith("/watch/") || url.pathname === "/stats/";
+  return url.origin === location.origin && allowed ? url.href : null;
 }
 
 async function loadCategories(user) {
