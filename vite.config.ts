@@ -6,7 +6,7 @@ export default defineConfig({
   environments: {
     client: {
       build: {
-        rolldownOptions: { input: ["index.html", "watch/index.html"] },
+        rolldownOptions: { input: ["index.html", "watch/index.html", "stats/index.html"] },
       },
     },
   },
