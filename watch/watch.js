@@ -480,10 +480,43 @@ function addWatchTime(slug, seconds) {
     localStorage.setItem(watchKey(timedUid), JSON.stringify(data));
     // console.log(data);
   } catch {}
+
+  showWatchTime();
+}
+
+function formatTime(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 1) return "less than 1 min";
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+function showWatchTime() {
+  if (!auth.currentUser || !currentItem) return;
+
+  const data = loadWatchTime(auth.currentUser.uid);
+  const slug = currentItem.slug;
+
+  // all videos, today only
+  const todayTotal = Object.values(data[today()] ?? {}).reduce(
+    (sum, s) => sum + s,
+    0,
+  );
+
+  // this video, all dates
+  const videoTotal = Object.values(data).reduce(
+    (sum, day) => sum + (day[slug] ?? 0),
+    0,
+  );
+
+  $("#watch-total").text(
+    `Today: ${formatTime(todayTotal)} · This video: ${formatTime(videoTotal)}`,
+  );
 }
 
 $video.on("playing", startTimer);
 $video.on("pause waiting ended emptied error", stopTimer);
+$video.on("loadedmetadata emptied", showWatchTime);
 $video.on("timeupdate", () => {
   if (startedAt !== null && performance.now() - startedAt >= 5000) flushTimer();
 });
