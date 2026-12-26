@@ -431,6 +431,99 @@ $("#resume-no").on("click", () => {
   play();
 });
 
+// ---------- watch time ----------
+
+let startedAt = null; // when the timer started (null = not running)
+let timedSlug = null; // the video being timed
+
+let timedUid = null; // the student being timed
+
+function startTimer() {
+  if (startedAt !== null || !currentItem || !auth.currentUser) return;
+  startedAt = performance.now();
+  timedSlug = currentItem.slug;
+  timedUid = auth.currentUser.uid; // still known if they log out
+}
+
+// save the time so far, and keep the timer running
+function flushTimer() {
+  if (startedAt === null) return;
+  const now = performance.now();
+  addWatchTime(timedSlug, (now - startedAt) / 1000);
+  startedAt = now;
+}
+
+function stopTimer() {
+  flushTimer();
+  startedAt = null;
+}
+
+const watchKey = (uid) => `watch:${uid}`;
+const today = () => new Date().toLocaleDateString("en-CA"); // "2026-12-25", local date
+
+function loadWatchTime(uid) {
+  try {
+    const data = JSON.parse(localStorage.getItem(watchKey(uid)));
+    if (Array.isArray(data)) return data;
+
+    // old format: { date: { slug: seconds } }
+    return Object.entries(data ?? {}).flatMap(([date, videos]) =>
+      Object.entries(videos).map(([videoSlug, seconds]) => ({
+        date,
+        videoSlug,
+        seconds,
+      })),
+    );
+  } catch {
+    return []; // blocked or damaged storage
+  }
+}
+
+function addWatchTime(slug, seconds) {
+  const rows = loadWatchTime(timedUid);
+  const date = today();
+
+  // one row per day and video
+  const row = rows.find((r) => r.date === date && r.videoSlug === slug);
+  if (row) row.seconds += seconds;
+  else rows.push({ date, videoSlug: slug, seconds });
+
+  try {
+    localStorage.setItem(watchKey(timedUid), JSON.stringify(rows));
+  } catch {}
+
+  showWatchTime();
+}
+
+function formatTime(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 1) return "less than 1 min";
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+function showWatchTime() {
+  if (!auth.currentUser || !currentItem) return;
+
+  const rows = loadWatchTime(auth.currentUser.uid);
+  const sum = (list) => list.reduce((total, r) => total + r.seconds, 0);
+
+  const todayTotal = sum(rows.filter((r) => r.date === today()));
+  const videoTotal = sum(rows.filter((r) => r.videoSlug === currentItem.slug));
+
+  $("#watch-total").text(
+    `Today: ${formatTime(todayTotal)} · This video: ${formatTime(videoTotal)}`,
+  );
+}
+
+$video.on("playing", startTimer);
+$video.on("pause waiting ended emptied error", stopTimer);
+$video.on("loadedmetadata emptied", showWatchTime);
+$video.on("timeupdate", () => {
+  if (startedAt !== null && performance.now() - startedAt >= 5000) flushTimer();
+});
+window.addEventListener("pagehide", stopTimer);
+
 // ---------- page ----------
 
 $("#lesson").on("click", "#transcript p, #current-cue", function (event) {

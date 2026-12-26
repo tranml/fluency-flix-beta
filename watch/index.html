@@ -1,243 +1,258 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
-<head>
+  <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Watch | FLUENCY FLIX BETA</title>
     <style>
-        body {
-            font-family: system-ui, sans-serif;
-            max-width: 1100px;
-            margin: 24px auto;
-            padding: 0 16px;
-        }
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 1100px;
+        margin: 24px auto;
+        padding: 0 16px;
+      }
 
-        button,
-        select {
-            font: inherit;
-            padding: 6px 10px;
-            margin: 4px 4px 4px 0;
-        }
+      button,
+      select {
+        font: inherit;
+        padding: 6px 10px;
+        margin: 4px 4px 4px 0;
+      }
 
-        video {
-            display: block;
-            width: 100%;
-            aspect-ratio: 16/9;
-            background: #000;
-        }
+      video {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16/9;
+        background: #000;
+      }
 
-        label {
-            display: block;
-            margin: 8px 0;
-        }
+      label {
+        display: block;
+        margin: 8px 0;
+      }
 
-        .clip {
-            margin-bottom: 12px;
-        }
+      .clip {
+        margin-bottom: 12px;
+      }
 
-        .clip progress {
-            display: block;
-            width: 100%;
-        }
+      .clip progress {
+        display: block;
+        width: 100%;
+      }
 
+      .columns {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        column-gap: 16px;
+      }
+
+      .player,
+      .rest {
+        grid-column: 1;
+      }
+
+      .side {
+        grid-column: 2;
+        grid-row: 1;
+        position: relative;
+      }
+
+      #current-cue {
+        margin: 0;
+      }
+
+      /* fills the side box without making the row taller */
+      #transcript {
+        position: absolute;
+        inset: 0;
+        overflow-y: auto;
+      }
+
+      @media (max-width: 800px) {
         .columns {
-            display: grid;
-            grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-            column-gap: 16px;
-        }
-
-        .player,
-        .rest {
-            grid-column: 1;
+          grid-template-columns: minmax(0, 1fr);
         }
 
         .side {
-            grid-column: 2;
-            grid-row: 1;
-            position: relative;
+          grid-column: 1;
+          grid-row: auto;
         }
 
-        #current-cue {
-            margin: 0;
-        }
-
-        /* fills the side box without making the row taller */
         #transcript {
-            position: absolute;
-            inset: 0;
-            overflow-y: auto;
+          position: static;
+          height: 240px;
         }
+      }
 
-        @media (max-width: 800px) {
-            .columns {
-                grid-template-columns: minmax(0, 1fr);
-            }
+      #transcript p {
+        margin: 0;
+        padding: 4px;
+      }
 
-            .side {
-                grid-column: 1;
-                grid-row: auto;
-            }
+      #transcript p.active {
+        background: #fef3c7;
+        color: #000;
+      }
 
-            #transcript {
-                position: static;
-                height: 240px;
-            }
-        }
+      .time,
+      .word {
+        cursor: pointer;
+      }
 
-        #transcript p {
-            margin: 0;
-            padding: 4px;
-        }
+      .time {
+        color: #2563eb;
+        margin-right: 8px;
+      }
 
-        #transcript p.active {
-            background: #fef3c7;
-            color: #000;
-        }
+      .word:hover {
+        text-decoration: underline;
+      }
 
-        .time,
-        .word {
-            cursor: pointer;
-        }
+      [hidden] {
+        display: none !important;
+      }
 
-        .time {
-            color: #2563eb;
-            margin-right: 8px;
-        }
+      #current-cue {
+        min-height: 3em;
+        text-align: center;
+        font-size: 1.2rem;
+      }
 
-        .word:hover {
-            text-decoration: underline;
-        }
+      .word {
+        display: inline-block;
+      }
 
-        [hidden] {
-            display: none !important;
-        }
+      /* helps the blur work consistently */
+      .blurred .word {
+        filter: blur(6px);
+      }
 
-        #current-cue {
-            min-height: 3em;
-            text-align: center;
-            font-size: 1.2rem;
-        }
+      .blurred .revealed .word {
+        filter: none;
+      }
 
-        .word {
-            display: inline-block;
-        }
+      /* option 3: keep the current line readable */
+      .show-current p.active .word {
+        filter: none;
+      }
 
-        /* helps the blur work consistently */
-        .blurred .word {
-            filter: blur(6px);
-        }
+      #jump-to-line {
+        position: absolute;
+        opacity: 0.8;
+        bottom: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+      }
 
-        .blurred .revealed .word {
-            filter: none;
-        }
+      .speed {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 8px 16px;
+        margin: 8px 0;
+      }
 
-        /* option 3: keep the current line readable */
-        .show-current p.active .word {
-            filter: none;
-        }
+      .speed button {
+        min-width: 48px;
+        font-size: 1.25rem;
+        border: 0;
+        background: none;
+        cursor: pointer;
+      }
 
-        #jump-to-line {
-            position: absolute;
-            opacity: 0.8;
-            bottom: 8px;
-            left: 50%;
-            transform: translateX(-50%);
-        }
+      .speed button:disabled {
+        opacity: 0.3;
+        cursor: default;
+      }
 
-        .speed {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border: 1px solid #ccc;
-            border-radius: 8px;
-            padding: 8px 16px;
-            margin: 8px 0;
-        }
-
-        .speed button {
-            min-width: 48px;
-            font-size: 1.25rem;
-            border: 0;
-            background: none;
-            cursor: pointer;
-        }
-
-        .speed button:disabled {
-            opacity: 0.3;
-            cursor: default;
-        }
-
-        .columns.no-transcript { grid-template-columns: minmax(0, 1fr); }
+      .columns.no-transcript {
+        grid-template-columns: minmax(0, 1fr);
+      }
     </style>
-</head>
+  </head>
 
-<body>
-    <p><a href="/">← All playlists</a> <button type="button" id="log-out">Log out</button></p>
+  <body>
+    <p>
+      <a href="/">← All playlists</a>
+      <button type="button" id="log-out">Log out</button>
+    </p>
     <p id="status" role="status">Loading...</p>
 
     <main id="lesson" hidden>
-        <h1 id="title"></h1>
-        <div id="playlist"></div>
+      <h1 id="title"></h1>
+      <div id="playlist"></div>
 
-        <div id="resume" hidden>
-            <span id="resume-text"></span>
-            <button type="button" id="resume-yes">Continue</button>
-            <button type="button" id="resume-no">Start over</button>
+      <div id="resume" hidden>
+        <span id="resume-text"></span>
+        <button type="button" id="resume-yes">Continue</button>
+        <button type="button" id="resume-no">Start over</button>
+      </div>
+      <p id="watch-total"></p>
+      <div class="columns">
+        <div class="player">
+          <video
+            controls
+            playsinline
+            preload="metadata"
+            id="video-player"
+          ></video>
+          <p id="current-cue"></p>
         </div>
 
-        <div class="columns">
-            <div class="player">
-                <video controls playsinline preload="metadata" id="video-player"></video>
-                <p id="current-cue"></p>
-            </div>
-
-            <div class="side">
-                <div id="transcript" hidden></div>
-                <button type="button" id="jump-to-line" hidden>Show current line</button>
-            </div>
-
-            <div class="rest">
-                <label>
-                    Video slow or not working? Load it from your device:
-                    <input type="file" id="local-file" accept="video/*,.mp4" />
-                </label>
-
-                <p id="source-note" role="status"></p>
-
-                <label>
-                    When the video ends:
-                    <select id="end-action">
-                        <option value="next">Play the next video</option>
-                        <option value="pause">Stop here</option>
-                        <option value="repeat">Replay this video</option>
-                    </select>
-                </label>
-                <label><input type="checkbox" id="loop-clip" /> Loop clip</label>
-                <label><input type="checkbox" id="loop-cue" /> Repeat this line</label>
-                <label><input type="checkbox" id="show-transcript" checked /> Show transcript</label>
-                <label>
-                    Subtitles:
-                    <select id="blur-mode">
-                        <option value="none">Show all lines</option>
-                        <option value="all">Blur all lines</option>
-                        <option value="current">Show only the current line</option>
-                    </select>
-                </label>
-
-                <div class="speed">
-                    <button type="button" id="slower" aria-label="Slower">−</button>
-                    <span id="speed-value" aria-live="polite">1.00</span>
-                    <button type="button" id="faster" aria-label="Faster">+</button>
-                </div>
-
-                <div id="clips"></div>
-            </div>
+        <div class="side">
+          <div id="transcript" hidden></div>
+          <button type="button" id="jump-to-line" hidden>
+            Show current line
+          </button>
         </div>
+
+        <div class="rest">
+          <label>
+            Video slow or not working? Load it from your device:
+            <input type="file" id="local-file" accept="video/*,.mp4" />
+          </label>
+
+          <p id="source-note" role="status"></p>
+
+          <label>
+            When the video ends:
+            <select id="end-action">
+              <option value="next">Play the next video</option>
+              <option value="pause">Stop here</option>
+              <option value="repeat">Replay this video</option>
+            </select>
+          </label>
+          <label><input type="checkbox" id="loop-clip" /> Loop clip</label>
+          <label
+            ><input type="checkbox" id="loop-cue" /> Repeat this line</label
+          >
+          <label
+            ><input type="checkbox" id="show-transcript" checked /> Show
+            transcript</label
+          >
+          <label>
+            Subtitles:
+            <select id="blur-mode">
+              <option value="none">Show all lines</option>
+              <option value="all">Blur all lines</option>
+              <option value="current">Show only the current line</option>
+            </select>
+          </label>
+
+          <div class="speed">
+            <button type="button" id="slower" aria-label="Slower">−</button>
+            <span id="speed-value" aria-live="polite">1.00</span>
+            <button type="button" id="faster" aria-label="Faster">+</button>
+          </div>
+
+          <div id="clips"></div>
+        </div>
+      </div>
     </main>
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <script type="module" src="/watch/watch.js"></script>
-</body>
-
+  </body>
 </html>
