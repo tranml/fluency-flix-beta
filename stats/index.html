@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My statistics | FLUENCY FLIX BETA</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            max-width: 900px;
+            margin: 24px auto;
+            padding: 0 16px;
+        }
+
+        :root {
+            --l0: #ebedf0;
+            --l1: #9be9a8;
+            --l2: #40c463;
+            --l3: #30a14e;
+            --l4: #216e39;
+        }
+
+        #scroller {
+            overflow-x: auto;
+            padding-bottom: 8px;
+        }
+
+        #months,
+        #heatmap {
+            display: grid;
+            grid-auto-columns: 12px;
+            gap: 3px;
+            width: max-content;
+        }
+
+        #months {
+            grid-auto-flow: column;
+            font-size: 10px;
+            height: 14px;
+            margin-bottom: 4px;
+            white-space: nowrap;
+        }
+
+        #heatmap {
+            grid-template-rows: repeat(7, 12px);
+            grid-auto-flow: column;
+        }
+
+        .day {
+            border: 0;
+            padding: 0;
+            border-radius: 2px;
+            cursor: pointer;
+        }
+
+        .day:focus-visible {
+            outline: 2px solid #2563eb;
+        }
+
+        .l0 {
+            background: var(--l0);
+        }
+
+        .l1 {
+            background: var(--l1);
+        }
+
+        .l2 {
+            background: var(--l2);
+        }
+
+        .l3 {
+            background: var(--l3);
+        }
+
+        .l4 {
+            background: var(--l4);
+        }
+
+        .legend {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 12px;
+            flex-wrap: wrap;
+        }
+
+        .legend i {
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+    </style>
+</head>
+
+<body>
+    <p><a href="/">← All playlists</a></p>
+    <h1>My watch time</h1>
+    <p id="status" role="status">Loading...</p>
+
+    <main id="stats" hidden>
+        <p id="summary"></p>
+        <div id="scroller">
+            <div id="months"></div>
+            <div id="heatmap"></div>
+        </div>
+        <p id="detail" role="status">Tap a square to see that day.</p>
+        <p class="legend">
+            <i class="l0"></i> none <i class="l1"></i> under 5 min
+            <i class="l2"></i> 5–15 min <i class="l3"></i> 15–30 min
+            <i class="l4"></i> 30 min or more
+        </p>
+    </main>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script type="module" src="/stats/stats.js"></script>
+</body>
+
+</html>
