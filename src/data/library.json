@@ -145,7 +145,7 @@
             "localTitle": "Die Hard 1988",
             "clips": [
                 {
-                    "id": 8,
+                    "id": 10,
                     "videoSlug": "die-hard-1988-mp4",
                     "title": "Glass? Who gives a shit about glass?",
                     "start": 4661.767311,
@@ -191,10 +191,6 @@
             "position": 1
         },
         {
-            "slug": "this-american-life",
-            "title": "This American Life"
-        },
-        {
             "categorySlug": "this-american-life",
             "playlistSlug": "baby-s-first-christmas",
             "position": 787
@@ -228,7 +224,8 @@
         },
         {
             "playlistSlug": "baby-s-first-christmas",
-            "videoSlug": "787-1-prologue"
+            "videoSlug": "787-1-prologue",
+            "position": 1
         }
     ]
 }
