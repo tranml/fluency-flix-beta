@@ -224,7 +224,8 @@
         },
         {
             "playlistSlug": "baby-s-first-christmas",
-            "videoSlug": "787-1-prologue"
+            "videoSlug": "787-1-prologue",
+            "position": 1
         }
     ]
 }
