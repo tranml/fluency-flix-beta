@@ -434,7 +434,7 @@ Replace with:
   }
 ```
 
-Without this, a video with no transcript would show a big empty box.
+Without this, a video with no transcript would show a big empty box. See [Learn more: `!cues.length`](#learn-more-cueslength) at the end.
 
 ### 3c. Show the video title in the bar
 
@@ -822,3 +822,65 @@ Columns work the same way: `grid-column: 1 / 3` would cover both columns.
 Chrome draws the grid on the page with the line numbers.
 
 [← Back to step 2d](#2d-transcript-left-video-right)
+
+---
+
+## Learn more: `!cues.length`
+
+[← Back to step 3b](#3b-show-a-message-when-there-is-no-transcript)
+
+`if (!cues.length)` means **"if there are no cues"**, so the video has no transcript lines.
+
+`cues` is the array of transcript lines from the API:
+
+```js
+[
+  { start: 58.9, end: 61.8, text: "What gives you that idea?" },
+  { start: 63.2, end: 67.7, text: "You wanna know the secret..." }
+]
+```
+
+Read the condition in three parts:
+
+1. `cues.length` is the number of items in the array, so `2` here. For an empty array `[]`, it's `0`.
+2. An `if` needs true or false, so JavaScript converts the number: `0` counts as **false**, and any other number counts as **true**.
+3. `!` means "not", so it flips the result.
+
+| `cues` | `cues.length` | `!cues.length` | Message shows? |
+|---|---|---|---|
+| 2 lines | `2` | `false` | No |
+| `[]` | `0` | `true` | Yes |
+
+It does the same as this longer version, which you can use if you find it clearer:
+
+```js
+if (cues.length === 0) {
+```
+
+### Why not just `if (!cues)`?
+
+Because an empty array still counts as true in JavaScript. `![]` is `false`, so the message would never show. You have to check the length.
+
+It works here because the server always sends an array. When a video has no transcript file, `findTranscript` in `src/transcripts.ts` returns `[]`. If `cues` were `undefined`, `cues.length` would throw an error.
+
+### The same idea in our code
+
+This is in `watch.js`, in the code that handles clicks on a line:
+
+```js
+if (!$line.find(".word").length) return; // nothing to reveal
+```
+
+It means "if this line has no words, stop here". It's very common in jQuery, because `$(...)` also always counts as true, even when it finds nothing.
+
+### Try it
+
+Run these in the console, one at a time:
+
+```js
+![].length        // true
+!["hello"].length // false
+![]               // false (the trap)
+```
+
+[← Back to step 3b](#3b-show-a-message-when-there-is-no-transcript)
