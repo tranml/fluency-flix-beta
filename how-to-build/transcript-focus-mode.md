@@ -186,7 +186,7 @@ Paste all the CSS in this step, in order, at the **end** of the `<style>` block,
 
 - The title and text size buttons are hidden until focus mode is on.
 - `>` means "direct child", and `:not(.focus-keep)` means "without this class". Together: hide every direct child of `.rest` that isn't marked `focus-keep`.
-- `#status:empty` hides the message line only when it has no message. Errors still show.
+- `#status:empty` hides the message line only when it has no message. Errors still show. See [Learn more: `:empty`](#learn-more-empty) at the end.
 
 ### 2b. Fill the window
 
@@ -675,3 +675,103 @@ There is free space under the speed buttons for the meaning of a word. When you 
 ```js
 console.log("Look up:", word);
 ```
+
+---
+
+## Learn more: `:empty`
+
+[← Back to step 2a](#2a-the-bar-and-what-to-hide)
+
+`:empty` matches an element that has **nothing inside it**: no text and no other elements.
+
+```html
+<p id="status"></p>              <!-- :empty matches -->
+<p id="status">Loading...</p>    <!-- doesn't match: has text -->
+<p id="status"> </p>             <!-- doesn't match: has a space -->
+<p id="status"><span></span></p> <!-- doesn't match: has an element -->
+```
+
+The space is the common trap: even one space or line break means the element is not empty. An HTML comment is fine, though.
+
+### In our page
+
+```css
+.focus-mode #status:empty {
+  display: none;
+}
+```
+
+This reads: "in focus mode, hide `#status` when it has nothing inside."
+
+The JavaScript already changes that text:
+
+```js
+$("#status").text("Loading...");  // not empty, so it shows
+$("#status").text("");            // empty, so it hides
+```
+
+The browser checks again each time the content changes, so you don't need `.show()` or `.hide()`. We need this rule because focus mode gives `#status` some padding, so an empty one would still leave a blank strip at the top.
+
+### Real-life examples
+
+**1. Form errors:** the red box only appears when there is a message.
+
+```css
+.error {
+  padding: 8px;
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.error:empty {
+  display: none;
+}
+```
+
+```js
+$(".error").text("Please enter your email."); // box appears
+$(".error").text("");                         // box disappears
+```
+
+**2. Notification badge:** no red dot when there is no number.
+
+```css
+.badge:empty {
+  display: none;
+}
+```
+
+```html
+Messages <span class="badge">3</span>
+Messages <span class="badge"></span>  <!-- hidden -->
+```
+
+`0` is text, so a badge with `0` still shows.
+
+**3. Empty list message:** show something instead of hiding it.
+
+```css
+#saved-words:empty::before {
+  content: "No saved words yet.";
+  color: #666;
+}
+```
+
+```html
+<div id="saved-words"></div>
+```
+
+When you add the first word, the message disappears by itself. For important messages, use real HTML text instead, because some screen readers may skip text made with CSS.
+
+### Try it
+
+Open the console on the watch page and run these one at a time:
+
+```js
+$("#status").text("Hello!")
+$("#status").is(":empty")   // false
+$("#status").text("")
+$("#status").is(":empty")   // true
+```
+
+[← Back to step 2a](#2a-the-bar-and-what-to-hide)
