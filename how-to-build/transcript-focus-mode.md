@@ -570,6 +570,8 @@ When the text gets bigger or the box gets wider, the lines move, and the reader 
 
 `change` is a function that we pass in. `change()` runs it.
 
+See [Learn more: the reader's place](#learn-more-the-readers-place) at the end.
+
 ### 4b. Turn focus mode on and off
 
 ```js
@@ -884,3 +886,63 @@ Run these in the console, one at a time:
 ```
 
 [← Back to step 3b](#3b-show-a-message-when-there-is-no-transcript)
+
+---
+
+## Learn more: the reader's place
+
+[← Back to step 4a](#4a-keep-the-readers-place)
+
+The "reader's place" is **the line they are reading now**, like a finger on a page of a book. "Keep it" means that after the layout changes, that same line is still at the top of the box.
+
+### The problem
+
+The browser doesn't remember which *line* you are reading. It only remembers how many *pixels* you have scrolled, for example `scrollTop = 1000`.
+
+When you click **A+**, every line gets taller, but the scroll stays at 1000 pixels:
+
+```
+Before A+                       After A+, without keepPlace
+┌──────────────────────────┐    ┌──────────────────────────┐
+│ Line 21  ← reading this  │    │ Line 17  ← what's this?  │
+│ Line 22                  │    │ Line 18                  │
+│ Line 23                  │    │ Line 19                  │
+└──────────────────────────┘    └──────────────────────────┘
+  scrollTop = 1000                scrollTop = 1000
+```
+
+If each line grows from 50px to 60px, 1000 pixels now covers only about 16 lines instead of 20. Line 21 has moved down out of view, and the reader has to search for it.
+
+The same thing happens when you turn focus mode on or off, because the box width and text size change.
+
+### The solution
+
+`keepPlace` remembers the line instead of the pixels:
+
+1. **Before:** "The first line they can see is line 21."
+2. **Change:** make the text bigger.
+3. **After:** "Where is line 21 now? Scroll there."
+
+In this example, it changes the scroll from 1000 to 1200, so line 21 is back at the top.
+
+This is the line that does step 3:
+
+```js
+$box.scrollTop($box.scrollTop() + $(row).offset().top - $box.offset().top);
+```
+
+It means: **new scroll = current scroll + how far the line is from the top of the box**. Here, line 21 is 200px below the top, so 1000 + 200 = 1200.
+
+### See it yourself
+
+After step 4, scroll to the middle of the transcript in focus mode and click **A+** a few times. The top line stays the same.
+
+Then, in `setTextSize`, temporarily replace the `keepPlace(...)` line with this:
+
+```js
+$("body").css("--focus-size", `${textSize}px`);
+```
+
+Reload, scroll to the middle and click **A+** again. Now the lines move away from you. Remember to put the `keepPlace` line back afterwards.
+
+[← Back to step 4a](#4a-keep-the-readers-place)
