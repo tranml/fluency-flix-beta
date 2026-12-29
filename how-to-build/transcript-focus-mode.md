@@ -935,14 +935,19 @@ It means: **new scroll = current scroll + how far the line is from the top of th
 
 ### See it yourself
 
-After step 4, scroll to the middle of the transcript in focus mode and click **A+** a few times. The top line stays the same.
+After step 4, scroll to the middle of the transcript and click **Focus on transcript**, then **Exit focus**. The top line stays the same.
 
-Then, in `setTextSize`, temporarily replace the `keepPlace(...)` line with this:
+Then temporarily remove `keepPlace` from `toggleFocus`:
 
 ```js
-$("body").css("--focus-size", `${textSize}px`);
+function toggleFocus() {
+  focusMode = !focusMode;
+  applyFocus();
+}
 ```
 
-Reload, scroll to the middle and click **A+** again. Now the lines move away from you. Remember to put the `keepPlace` line back afterwards.
+Reload, scroll to the middle and click the button again. Now a different line is at the top. Remember to put the `keepPlace` code back afterwards.
+
+**Why not test it with A+?** Some browsers, such as Chrome, can keep your place by themselves when only the text size changes. This is called "scroll anchoring". It doesn't help when the whole layout changes, and not every browser has it, so we use `keepPlace` for both.
 
 [← Back to step 4a](#4a-keep-the-readers-place)
