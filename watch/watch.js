@@ -10,6 +10,8 @@ const $endAction = $("#end-action");
 
 const $blurMode = $("#blur-mode");
 
+let focusMode = read("focusMode") === "yes"; // is transcript focus on?
+
 // /watch/?playlist=unit-34&slug=34-br-pr-blends-1
 const params = new URLSearchParams(location.search);
 const playlist = params.get("playlist");
@@ -71,8 +73,8 @@ function updateJumpButton() {
 const fileName = (item) =>
   item.fileUrl
     ? decodeURIComponent(
-        new URL(item.fileUrl, location.href).pathname.split("/").pop(),
-      )
+      new URL(item.fileUrl, location.href).pathname.split("/").pop(),
+    )
     : `${item.slug}.mp4`; // for videos without a fileUrl
 
 // ---------- clips ----------
@@ -141,7 +143,12 @@ async function loadTranscript(item, request) {
     const words = wordSpans(cue.text);
     return $("<p>", { "data-end": cue.end }).append($time, words);
   });
+
   $("#transcript").empty().append(rows);
+
+  if (!cues.length) {
+    $("#transcript").append($("<p>", { text: "This video has no transcript yet." }));
+  }
 
   if (video.currentTime > 0) scrollToLine(video.currentTime);
 
@@ -195,7 +202,9 @@ async function selectVideo(item) {
   checkResume = true;
 
   const request = ++selection;
+
   currentItem = item;
+  $("#focus-title").text(item.title ?? item.slug);
 
   $video.off(".range .cues .resume");
   video.pause();
@@ -354,7 +363,7 @@ function write(key, value) {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
-  } catch {}
+  } catch { }
 }
 
 function savePosition() {
@@ -490,7 +499,7 @@ function addWatchTime(slug, seconds) {
 
   try {
     localStorage.setItem(watchKey(timedUid), JSON.stringify(rows));
-  } catch {}
+  } catch { }
 
   showWatchTime();
 }
@@ -554,30 +563,31 @@ $("#lesson").on("click", "#transcript p, #current-cue", function (event) {
 
 try {
   $endAction.val(localStorage.getItem("endAction") || "next");
-} catch {}
+} catch { }
 
 $endAction.on("change", () => {
   try {
     localStorage.setItem("endAction", $endAction.val());
-  } catch {}
+  } catch { }
 });
 
 try {
   $blurMode.val(localStorage.getItem("blurMode") || "all");
-} catch {}
+} catch { }
 
 function applyBlur() {
   const mode = $blurMode.val();
+  const blur = focusMode ? "none" : mode; // never blur in focus mode
 
   $("#lesson")
-    .toggleClass("blurred", mode !== "none") // options 2 and 3
-    .toggleClass("show-current", mode === "current"); // option 3 only
+    .toggleClass("blurred", blur !== "none") // options 2 and 3
+    .toggleClass("show-current", blur === "current"); // option 3 only
 
   $(".revealed").removeClass("revealed");
 
   try {
     localStorage.setItem("blurMode", mode);
-  } catch {}
+  } catch { }
 }
 
 $blurMode.on("change", applyBlur);
@@ -610,30 +620,28 @@ $video.on("ratechange", () => {
   showSpeed(speed);
   try {
     localStorage.setItem("speed", speed);
-  } catch {}
+  } catch { }
 });
 
 // restore the saved speed
 let savedSpeed = 1;
 try {
   savedSpeed = Number(localStorage.getItem("speed")) || 1;
-} catch {}
+} catch { }
 setSpeed(savedSpeed);
 
 const $showTranscript = $("#show-transcript");
 
 function applyTranscript() {
-  const show = $showTranscript.prop("checked");
+  const checked = $showTranscript.prop("checked");
+  const show = focusMode || checked; // always show it in focus mode
 
   $(".side").prop("hidden", !show);
   $(".columns").toggleClass("no-transcript", !show);
 
-  // it couldn't scroll while hidden, so catch up now
-  if (show && video.currentTime > 0) scrollToLine(video.currentTime);
-
   try {
-    localStorage.setItem("showTranscript", show ? "yes" : "no");
-  } catch {}
+    localStorage.setItem("showTranscript", checked ? "yes" : "no");
+  } catch { }
 }
 
 try {
@@ -641,10 +649,88 @@ try {
     "checked",
     localStorage.getItem("showTranscript") !== "no",
   );
-} catch {}
+} catch { }
 
-$showTranscript.on("change", applyTranscript);
+$showTranscript.on("change", () => {
+  applyTranscript();
+
+  // it couldn't scroll while hidden, so catch up now
+  if (video.currentTime > 0) scrollToLine(video.currentTime);
+});
 applyTranscript();
+
+// ---------- transcript focus ----------
+
+// make a change to the layout without losing the reader's place
+function keepPlace(change) {
+  const $box = $("#transcript");
+
+  // the first line they can see now
+  const row =
+    $box.is(":visible") &&
+    $box
+      .children()
+      .toArray()
+      .find((p) => $(p).offset().top + $(p).outerHeight() > $box.offset().top + 1);
+
+  change();
+
+  if (row) {
+    // put the same line back at the top
+    $box.stop();
+    $box.scrollTop($box.scrollTop() + $(row).offset().top - $box.offset().top);
+  } else if (video.currentTime > 0) {
+    scrollToLine(video.currentTime);
+  }
+
+  updateJumpButton();
+}
+
+function applyFocus() {
+  $("body").toggleClass("focus-mode", focusMode);
+  $("#focus-toggle").text(focusMode ? "Exit focus" : "Focus on transcript");
+
+  applyBlur();
+  applyTranscript();
+
+  write("focusMode", focusMode ? "yes" : "no");
+}
+
+function toggleFocus() {
+  keepPlace(() => {
+    focusMode = !focusMode;
+    applyFocus();
+  });
+}
+
+$("#focus-toggle").on("click", toggleFocus);
+
+$(document).on("keydown", (event) => {
+  // in fullscreen, Esc should only close fullscreen
+  if (event.key === "Escape" && focusMode && !document.fullscreenElement) {
+    toggleFocus();
+  }
+});
+
+const MIN_TEXT = 16;
+const MAX_TEXT = 32;
+let textSize = Number(read("focusTextSize")) || 20;
+
+function setTextSize(size) {
+  textSize = Math.min(MAX_TEXT, Math.max(MIN_TEXT, size)); // stay in range
+
+  keepPlace(() => $("body").css("--focus-size", `${textSize}px`));
+
+  $("#text-smaller").prop("disabled", textSize <= MIN_TEXT);
+  $("#text-larger").prop("disabled", textSize >= MAX_TEXT);
+  write("focusTextSize", textSize);
+}
+
+$("#text-smaller").on("click", () => setTextSize(textSize - 2));
+$("#text-larger").on("click", () => setTextSize(textSize + 2));
+
+applyFocus();
+setTextSize(textSize);
 
 async function loadPlaylist() {
   try {
