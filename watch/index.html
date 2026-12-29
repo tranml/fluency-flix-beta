@@ -174,22 +174,30 @@
   </head>
 
   <body>
-    <p>
+    <p class="focus-hide">
       <a href="/">← All playlists</a>
       <button type="button" id="log-out">Log out</button>
     </p>
     <p id="status" role="status">Loading...</p>
 
     <main id="lesson" hidden>
-      <h1 id="title"></h1>
-      <div id="playlist"></div>
+      <h1 id="title" class="focus-hide"></h1>
+      <div id="playlist" class="focus-hide"></div>
 
       <div id="resume" hidden>
         <span id="resume-text"></span>
         <button type="button" id="resume-yes">Continue</button>
         <button type="button" id="resume-no">Start over</button>
       </div>
-      <p id="watch-total"></p>
+      <p id="watch-total" class="focus-hide"></p>
+
+      <div class="focus-bar">
+        <button type="button" id="focus-toggle">Focus on transcript</button>
+        <span id="focus-title"></span>
+        <button type="button" id="text-smaller" aria-label="Smaller text">A−</button>
+        <button type="button" id="text-larger" aria-label="Larger text">A+</button>
+      </div>
+
       <div class="columns">
         <div class="player">
           <video
@@ -198,7 +206,7 @@
             preload="metadata"
             id="video-player"
           ></video>
-          <p id="current-cue"></p>
+          <p id="current-cue" class="focus-hide"></p>
         </div>
 
         <div class="side">
@@ -225,7 +233,7 @@
             </select>
           </label>
           <label><input type="checkbox" id="loop-clip" /> Loop clip</label>
-          <label
+          <label class="focus-keep"
             ><input type="checkbox" id="loop-cue" /> Repeat this line</label
           >
           <label
@@ -241,7 +249,7 @@
             </select>
           </label>
 
-          <div class="speed">
+          <div class="speed focus-keep">
             <button type="button" id="slower" aria-label="Slower">−</button>
             <span id="speed-value" aria-live="polite">1.00</span>
             <button type="button" id="faster" aria-label="Faster">+</button>
