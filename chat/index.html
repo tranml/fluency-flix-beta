@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chat | FLUENCY FLIX BETA</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --ffcom-primary: #086bff;
+            --ffcom-primary-hover: #0645c8;
+            --ffcom-cyan: #00d4ff;
+            --ffcom-bg: #030817;
+            --ffcom-bg-secondary: #0a1530;
+            --ffcom-surface: #0d1b3a;
+            --ffcom-surface-raised: #102653;
+            --ffcom-border: #19376b;
+            --ffcom-text: #f4f7ff;
+            --ffcom-text-muted: #a8b6d3;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            height: 100dvh;
+            margin: 0;
+            font-family: Inter, system-ui, sans-serif;
+            background: var(--ffcom-bg);
+            color: var(--ffcom-text);
+        }
+
+        a {
+            color: var(--ffcom-cyan);
+        }
+
+        button,
+        input,
+        textarea {
+            min-height: 44px;
+            padding: 8px 14px;
+            border: 1px solid var(--ffcom-border);
+            border-radius: 12px;
+            font: inherit;
+            color: var(--ffcom-text);
+            background: var(--ffcom-bg-secondary);
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        button.primary {
+            border-color: var(--ffcom-primary);
+            background: var(--ffcom-primary);
+            color: #fff;
+            font-weight: 600;
+        }
+
+        button.primary:hover {
+            background: var(--ffcom-primary-hover);
+        }
+
+        button:disabled {
+            border-color: transparent;
+            background: #334155;
+            color: #cbd5e1;
+            cursor: default;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--ffcom-cyan);
+            outline-offset: 2px;
+        }
+
+        /* ---------- top bar ---------- */
+
+        .top {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px 16px;
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--ffcom-border);
+        }
+
+        .top p {
+            margin: 0;
+        }
+
+        #status {
+            color: var(--ffcom-text-muted);
+        }
+
+        #connection {
+            margin-left: auto;
+            font-size: 14px;
+            color: var(--ffcom-text-muted);
+        }
+
+        /* ---------- choose a username ---------- */
+
+        #username-form {
+            width: min(420px, 100% - 32px);
+            margin: 48px auto;
+            padding: 24px;
+            border: 1px solid var(--ffcom-border);
+            border-radius: 16px;
+            background: var(--ffcom-surface);
+        }
+
+        #username-form input {
+            width: 100%;
+            margin: 8px 0 16px;
+        }
+
+        /* ---------- two columns ---------- */
+
+        #chat-app {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: 300px minmax(0, 1fr);
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            border-right: 1px solid var(--ffcom-border);
+            background: var(--ffcom-bg-secondary);
+        }
+
+        #dm-form {
+            display: flex;
+            gap: 8px;
+            padding: 12px;
+        }
+
+        #dm-form input {
+            flex: 1;
+            min-width: 0;
+        }
+
+        #chats {
+            flex: 1;
+            margin: 0;
+            padding: 0 8px;
+            overflow-y: auto;
+            list-style: none;
+        }
+
+        #chats button {
+            display: block;
+            width: 100%;
+            margin-bottom: 4px;
+            border-color: transparent;
+            background: transparent;
+            text-align: left;
+        }
+
+        #chats button:hover {
+            background: var(--ffcom-surface);
+        }
+
+        #chats button[aria-current="true"] {
+            border-color: var(--ffcom-primary);
+            background: var(--ffcom-surface-raised);
+        }
+
+        #chats strong,
+        #chats span {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        #chats span {
+            font-size: 14px;
+            color: var(--ffcom-text-muted);
+        }
+
+        /* ---------- conversation ---------- */
+
+        .conversation {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            min-height: 0;
+        }
+
+        #no-chat {
+            margin: auto;
+            padding: 16px;
+            color: var(--ffcom-text-muted);
+        }
+
+        #open-chat {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 16px;
+            border-bottom: 1px solid var(--ffcom-border);
+        }
+
+        .bar h2 {
+            margin: 0;
+            font-size: 18px;
+        }
+
+        .bar span {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        #back {
+            display: none;
+        }
+
+        #scroller {
+            flex: 1;
+            min-height: 0;
+            padding: 16px;
+            overflow-y: auto;
+        }
+
+        #messages {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .message {
+            align-self: flex-start;
+            max-width: min(560px, 85%);
+            padding: 8px 12px;
+            border-radius: 16px;
+            background: var(--ffcom-surface-raised);
+        }
+
+        .message.mine {
+            align-self: flex-end;
+            background: var(--ffcom-primary-hover);
+        }
+
+        .message p {
+            margin: 0;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+            line-height: 1.5;
+        }
+
+        .message .quote {
+            margin-bottom: 6px;
+            padding-left: 8px;
+            border-left: 3px solid var(--ffcom-cyan);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: 14px;
+        }
+
+        .meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0 12px;
+            font-size: 13px;
+            color: #d5def2;
+        }
+
+        .meta button {
+            min-height: 28px;
+            padding: 0;
+            border: 0;
+            background: none;
+            color: inherit;
+            text-align: left;
+            text-decoration: underline;
+        }
+
+        .meta a {
+            color: inherit;
+        }
+
+        #send-form {
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            padding: 12px 16px;
+            border-top: 1px solid var(--ffcom-border);
+        }
+
+        #text {
+            flex: 1;
+            min-width: 0;
+            resize: none;
+        }
+
+        /* ---------- phones: one column at a time ---------- */
+
+        @media (max-width: 700px) {
+            #chat-app {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            #back {
+                display: block;
+            }
+
+            #chat-app:not(.chat-open) .conversation,
+            #chat-app.chat-open .sidebar {
+                display: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header class="top">
+        <a href="/">← Home</a>
+        <p id="status" role="status">Loading...</p>
+        <span id="connection"></span>
+    </header>
+
+    <form id="username-form" hidden>
+        <h1>Choose a username</h1>
+        <label for="username">Other people use it to find you. You can't change it later.</label>
+        <input id="username" placeholder="luan" maxlength="21" autocomplete="off" autocapitalize="none"
+            spellcheck="false" required />
+        <button class="primary">Start chatting</button>
+    </form>
+
+    <main id="chat-app" hidden>
+        <section class="sidebar" aria-label="Chats">
+            <form id="dm-form">
+                <input id="dm-username" placeholder="Username" aria-label="Username to chat with" maxlength="21"
+                    autocomplete="off" autocapitalize="none" spellcheck="false" required />
+                <button class="primary">Chat</button>
+            </form>
+            <ul id="chats"></ul>
+        </section>
+
+        <section class="conversation" aria-label="Conversation">
+            <p id="no-chat">Choose a chat, or type a username to start one.</p>
+
+            <div id="open-chat" hidden>
+                <div class="bar">
+                    <button type="button" id="back">← Chats</button>
+                    <h2 id="chat-title"></h2>
+                </div>
+
+                <div class="bar" id="filter-bar" hidden>
+                    <span id="filter-text"></span>
+                    <button type="button" id="show-all">Show all</button>
+                </div>
+
+                <div id="scroller">
+                    <button type="button" id="older" hidden>Load older messages</button>
+                    <ol id="messages" role="log" aria-label="Messages"></ol>
+                </div>
+
+                <div class="bar" id="reply-bar" hidden>
+                    <span id="reply-text"></span>
+                    <button type="button" id="cancel-reply">Cancel</button>
+                </div>
+
+                <form id="send-form">
+                    <textarea id="text" rows="1" maxlength="4000" placeholder="Write a message..."
+                        aria-label="Message"></textarea>
+                    <button class="primary" id="send">Send</button>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script type="module" src="/chat/chat.js"></script>
+</body>
+
+</html>
