@@ -659,6 +659,79 @@ $showTranscript.on("change", () => {
 });
 applyTranscript();
 
+// ---------- transcript focus ----------
+
+// make a change to the layout without losing the reader's place
+function keepPlace(change) {
+  const $box = $("#transcript");
+
+  // the first line they can see now
+  const row =
+    $box.is(":visible") &&
+    $box
+      .children()
+      .toArray()
+      .find((p) => $(p).offset().top + $(p).outerHeight() > $box.offset().top + 1);
+
+  change();
+
+  if (row) {
+    // put the same line back at the top
+    $box.stop();
+    $box.scrollTop($box.scrollTop() + $(row).offset().top - $box.offset().top);
+  } else if (video.currentTime > 0) {
+    scrollToLine(video.currentTime);
+  }
+
+  updateJumpButton();
+}
+
+function applyFocus() {
+  $("body").toggleClass("focus-mode", focusMode);
+  $("#focus-toggle").text(focusMode ? "Exit focus" : "Focus on transcript");
+
+  applyBlur();
+  applyTranscript();
+
+  write("focusMode", focusMode ? "yes" : "no");
+}
+
+function toggleFocus() {
+  keepPlace(() => {
+    focusMode = !focusMode;
+    applyFocus();
+  });
+}
+
+$("#focus-toggle").on("click", toggleFocus);
+
+$(document).on("keydown", (event) => {
+  // in fullscreen, Esc should only close fullscreen
+  if (event.key === "Escape" && focusMode && !document.fullscreenElement) {
+    toggleFocus();
+  }
+});
+
+const MIN_TEXT = 16;
+const MAX_TEXT = 32;
+let textSize = Number(read("focusTextSize")) || 20;
+
+function setTextSize(size) {
+  textSize = Math.min(MAX_TEXT, Math.max(MIN_TEXT, size)); // stay in range
+
+  keepPlace(() => $("body").css("--focus-size", `${textSize}px`));
+
+  $("#text-smaller").prop("disabled", textSize <= MIN_TEXT);
+  $("#text-larger").prop("disabled", textSize >= MAX_TEXT);
+  write("focusTextSize", textSize);
+}
+
+$("#text-smaller").on("click", () => setTextSize(textSize - 2));
+$("#text-larger").on("click", () => setTextSize(textSize + 2));
+
+applyFocus();
+setTextSize(textSize);
+
 async function loadPlaylist() {
   try {
     const data = await api(`/api/playlists/${encodeURIComponent(playlist)}`);
