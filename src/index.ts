@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { requireAuth } from './auth'
+import chat from './chat'
 import { findTranscript } from './transcripts'
 import { allCategories, allVideos, findPlaylist, findVideo, playlists } from './library'
 
@@ -7,6 +8,8 @@ const app = new Hono()
 
 // every /api route needs a signed-in user
 app.use('/api/*', requireAuth)
+
+app.route('/api/chat', chat)
 
 app.get('/api/videos', (c) => c.json(allVideos()))
 
