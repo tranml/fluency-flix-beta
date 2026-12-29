@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:workers'
+import { env, exports, waitUntil } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import type { AuthEnv } from './auth'
 import { findPlaylist, findVideo } from './library'
@@ -190,6 +190,16 @@ chat.get('/chats/:id/messages', async (c) => {
     return c.json({ messages: page.map(toMessage), hasMore })
 })
 
+// tell every member's open tabs, including the sender's other tabs
+async function deliver(message: ReturnType<typeof toMessage>) {
+    const { results } = await env.DB.prepare('SELECT user_id AS id FROM members WHERE chat_id = ?')
+        .bind(message.chatId)
+        .all<{ id: string }>()
+
+    // allSettled: if one delivery fails, the others still happen
+    await Promise.allSettled(results.map(({ id }) => exports.ChatUser.getByName(id).deliver(message)))
+}
+
 const isSeconds = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0
 
@@ -265,7 +275,15 @@ chat.post('/chats/:id/messages', async (c) => {
     if (!row) return c.json({ error: 'This client ID was already used' }, 409)
 
     const message = toMessage(row)
+    waitUntil(deliver(message)) // continues after we answer, so sending feels fast
     return c.json(message, 201)
+})
+
+// a ticket for opening the WebSocket: "<user ID>.<random part>"
+chat.post('/ticket', async (c) => {
+    const userId = c.get('userId')
+    const ticket: string = await exports.ChatUser.getByName(userId).createTicket()
+    return c.json({ user: userId, ticket })
 })
 
 export default chat

@@ -1,3 +1,4 @@
+import { exports } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import { requireAuth } from './auth'
 import chat from './chat'
@@ -29,4 +30,12 @@ app.get('/api/playlists/:slug', (c) => {
   return playlist ? c.json(playlist) : c.json({ error: 'Playlist not found' }, 404)
 })
 
+// not under /api, because a WebSocket can't send the login header; it uses a ticket
+app.get('/chat-ws', (c) => {
+  const user = c.req.query('user')
+  if (!user || c.req.header('Upgrade') !== 'websocket') return c.text('Expected a WebSocket', 426)
+  return exports.ChatUser.getByName(user).fetch(c.req.raw)
+})
+
+export { ChatUser } from './chat-user'
 export default app

@@ -9,7 +9,32 @@ let replyTo = null; // the message we are answering
 let unsent = null; // the last message that we tried to send
 let loadNumber = 0; // ignores slow answers for a chat the user already left
 
-const client = createChatClient({ getSource: () => ({ page: "chat" }) });
+let listTimer;
+
+const client = createChatClient({
+    getSource: () => ({ page: "chat" }),
+
+    onMessage(message) {
+        const isVisible = message.chatId === current?.id && (!topic || message.topic === topic.id);
+        if (isVisible) {
+            const wasAtEnd = isAtEnd();
+            addMessage(message);
+            if (wasAtEnd) scrollToEnd(); // don't move someone who is reading old messages
+        }
+        refreshChatsSoon();
+    },
+
+    onConnection(isOnline) {
+        $("#connection").text(isOnline ? "● Online" : "○ Connecting...");
+        if (isOnline) refreshChatsSoon();
+    },
+});
+
+// many messages can arrive together; load the list once for all of them
+function refreshChatsSoon() {
+    clearTimeout(listTimer);
+    listTimer = setTimeout(() => loadChats().catch(console.error), 200);
+}
 
 function showError(error) {
     $("#status").text(errorText(error));
@@ -20,6 +45,7 @@ async function startChatting() {
     $("#username-form").prop("hidden", true);
     $("#chat-app").prop("hidden", false);
     $("#status").text(`You are @${me.username}`);
+    client.connect();
     await loadChats();
 }
 

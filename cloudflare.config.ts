@@ -1,4 +1,4 @@
-import { bindings, defineConfig, defineWorker } from "cf/config";
+import { bindings, defineConfig, defineWorker, exports } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 export default defineConfig({
@@ -6,6 +6,9 @@ export default defineConfig({
     name: "fluency-flix-beta",
     compatibilityDate: "2026-12-17",
     entrypoint,
+    exports: {
+      ChatUser: exports.durableObject({ storage: "sqlite" }),
+    },
     env: {
       FIREBASE_PROJECT_ID: bindings.text("fluency-fetch"),
       // Declare bindings here with `import { bindings, defineConfig } from 'cf/config'`.
