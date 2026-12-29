@@ -1,0 +1,677 @@
+# How to build: transcript focus mode
+
+You will add a **Focus on transcript** button to the watch page. It switches to a layout made for reading:
+
+```
+┌───────────────────────────────────────────┐
+│ [Exit focus]   Video title        A−  A+  │
+├────────────────────────────┬──────────────┤
+│ 1:03  You wanna know the   │ small video  │
+│       secret to surviving  ├──────────────┤
+│       air travel?          │ repeat line  │
+│ 1:07  After you get where  │ speed        │
+│       you're going...      │              │
+│  (this side scrolls)       │              │
+└────────────────────────────┴──────────────┘
+```
+
+You will change two files:
+
+- `watch/index.html` (steps 1 and 2)
+- `watch/watch.js` (steps 3 and 4)
+
+Looking up words stays as it is now: clicking a word pauses the video and logs the word to the console.
+
+## The main idea
+
+The button adds one class, `focus-mode`, to `<body>`. The CSS does the rest:
+
+```css
+.focus-mode .side { ... }  /* only applies while body has the class */
+```
+
+Remove the class and the normal layout comes back. The video element never moves in the HTML, so it keeps playing when you switch.
+
+## Before you start
+
+Commit your work, so you can always go back. Then run `bun run dev` and open a video that has a transcript, such as Die Hard.
+
+In each step, use your editor's search (Ctrl+F) to find the "Find" code.
+
+---
+
+## Step 1: Change the HTML
+
+File: `watch/index.html`
+
+We use two helper classes:
+
+- `focus-hide`: hide this in focus mode.
+- `focus-keep`: keep this. In focus mode we hide everything in the settings area (`.rest`) **except** items with this class.
+
+### 1a. Hide the page header
+
+Find:
+
+```html
+    <p>
+      <a href="/">← All playlists</a>
+```
+
+Replace with:
+
+```html
+    <p class="focus-hide">
+      <a href="/">← All playlists</a>
+```
+
+### 1b. Hide the title and playlist
+
+Find:
+
+```html
+      <h1 id="title"></h1>
+      <div id="playlist"></div>
+```
+
+Replace with:
+
+```html
+      <h1 id="title" class="focus-hide"></h1>
+      <div id="playlist" class="focus-hide"></div>
+```
+
+### 1c. Add the focus bar
+
+Find:
+
+```html
+      <p id="watch-total"></p>
+```
+
+Replace with:
+
+```html
+      <p id="watch-total" class="focus-hide"></p>
+
+      <div class="focus-bar">
+        <button type="button" id="focus-toggle">Focus on transcript</button>
+        <span id="focus-title"></span>
+        <button type="button" id="text-smaller" aria-label="Smaller text">A−</button>
+        <button type="button" id="text-larger" aria-label="Larger text">A+</button>
+      </div>
+```
+
+`aria-label` tells screen readers what "A−" and "A+" mean.
+
+### 1d. Hide the caption under the video
+
+It repeats the transcript, so we don't need it in focus mode.
+
+Find:
+
+```html
+          <p id="current-cue"></p>
+```
+
+Replace with:
+
+```html
+          <p id="current-cue" class="focus-hide"></p>
+```
+
+### 1e. Keep "Repeat this line" and the speed buttons
+
+Find:
+
+```html
+          <label
+            ><input type="checkbox" id="loop-cue" /> Repeat this line</label
+          >
+```
+
+Replace with:
+
+```html
+          <label class="focus-keep"
+            ><input type="checkbox" id="loop-cue" /> Repeat this line</label
+          >
+```
+
+Then find:
+
+```html
+          <div class="speed">
+```
+
+Replace with:
+
+```html
+          <div class="speed focus-keep">
+```
+
+**Check:** reload the page. You see three new buttons above the video. They do nothing yet.
+
+---
+
+## Step 2: Add the CSS
+
+File: `watch/index.html`
+
+Paste all the CSS in this step, in order, at the **end** of the `<style>` block, just before `</style>`. The order matters: when two rules are equally strong, the later one wins.
+
+### 2a. The bar, and what to hide
+
+```css
+      /* ---------- transcript focus ---------- */
+
+      .focus-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      #focus-title,
+      #text-smaller,
+      #text-larger {
+        display: none;
+      }
+
+      .focus-mode .focus-hide,
+      .focus-mode .rest > :not(.focus-keep),
+      .focus-mode #status:empty {
+        display: none;
+      }
+```
+
+- The title and text size buttons are hidden until focus mode is on.
+- `>` means "direct child", and `:not(.focus-keep)` means "without this class". Together: hide every direct child of `.rest` that isn't marked `focus-keep`.
+- `#status:empty` hides the message line only when it has no message. Errors still show.
+
+### 2b. Fill the window
+
+```css
+      /* the page fills the window and doesn't scroll */
+      body.focus-mode {
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background: #f4f7ff;
+        color: #101a30;
+      }
+
+      .focus-mode #lesson {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .focus-mode #status,
+      .focus-mode #resume {
+        margin: 0;
+        padding: 8px 16px;
+      }
+```
+
+- `100dvh` is the full height of the window. It also adjusts when a phone's address bar appears or disappears.
+- `flex: 1` means "take all the space that is left".
+- `min-height: 0` is easy to forget. Without it, the long transcript would stretch the page instead of scrolling inside its box.
+
+### 2c. Style the bar
+
+```css
+      .focus-mode .focus-bar {
+        padding: 4px 16px;
+        background: #fff;
+        border-bottom: 1px solid #d7e1f2;
+      }
+
+      .focus-mode #focus-title {
+        display: block;
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-weight: 600;
+      }
+
+      .focus-mode #text-smaller,
+      .focus-mode #text-larger {
+        display: block;
+      }
+
+      .focus-mode button {
+        min-width: 44px;
+        min-height: 44px;
+      }
+
+      .focus-mode button:focus-visible {
+        outline: 3px solid #086bff;
+        outline-offset: 2px;
+      }
+```
+
+A long title is cut off with "…". The buttons are at least 44px, which is easy to tap.
+
+### 2d. Transcript left, video right
+
+```css
+      /* transcript on the left, video and controls on the right */
+      .focus-mode .columns {
+        flex: 1;
+        min-height: 0;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        grid-template-rows: auto minmax(0, 1fr);
+        column-gap: 0;
+      }
+
+      .focus-mode .side {
+        grid-column: 1;
+        grid-row: 1 / 3;
+        background: #fff;
+      }
+
+      .focus-mode .player {
+        grid-column: 2;
+        grid-row: 1;
+        padding: 16px 16px 0;
+      }
+
+      .focus-mode .rest {
+        grid-column: 2;
+        grid-row: 2;
+        padding: 8px 16px;
+        overflow-y: auto;
+      }
+```
+
+The grid has two columns and two rows:
+
+| | Column 1 (wide) | Column 2 (340px) |
+|---|---|---|
+| Row 1 | transcript | video |
+| Row 2 | transcript | settings |
+
+`grid-row: 1 / 3` means "from line 1 to line 3", so the transcript covers both rows. `#transcript` already has `overflow-y: auto`, so it gets its own scroll.
+
+### 2e. Make the text nice to read
+
+```css
+      /* comfortable reading text */
+      .focus-mode #transcript p {
+        position: relative;
+        max-width: 720px;
+        box-sizing: border-box;
+        margin: 0 auto;
+        padding: 8px 16px 8px 80px;
+        font-size: var(--focus-size, 20px);
+        line-height: 1.6;
+      }
+
+      .focus-mode #transcript p.active {
+        background: #eaf0fc;
+        color: #101a30;
+        box-shadow: inset 4px 0 #086bff;
+      }
+
+      .focus-mode .time {
+        position: absolute;
+        left: 16px;
+        top: 12px;
+        margin: 0;
+        font-size: 14px;
+        color: #0052cc;
+      }
+```
+
+- `max-width: 720px` keeps lines short, which is easier to read.
+- The 80px of left padding makes room for the time, which sits there with `position: absolute`.
+- `var(--focus-size, 20px)` is a CSS variable. It uses 20px until our JavaScript sets another size.
+
+### 2f. Phones
+
+```css
+      /* phones: video, then transcript, then controls */
+      @media (max-width: 800px) {
+        .focus-mode .columns {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: auto minmax(0, 1fr) auto;
+        }
+
+        .focus-mode .player {
+          grid-column: 1;
+          grid-row: 1;
+          padding: 0;
+        }
+
+        .focus-mode video {
+          max-height: 30dvh;
+        }
+
+        .focus-mode .side {
+          grid-column: 1;
+          grid-row: 2;
+        }
+
+        .focus-mode #transcript {
+          position: absolute;
+          height: auto;
+        }
+
+        .focus-mode .rest {
+          grid-column: 1;
+          grid-row: 3;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+          padding: 4px 16px;
+          border-top: 1px solid #d7e1f2;
+        }
+
+        .focus-mode .speed {
+          margin: 0;
+          padding: 0 8px;
+        }
+      }
+```
+
+On small screens there is one column: video, then transcript, then settings.
+
+**Check:** reload the page. Only the **Focus on transcript** button shows now. To preview the layout, open the browser console and run:
+
+```js
+$("body").addClass("focus-mode")
+```
+
+The new layout appears. The words may still be blurred, and the button doesn't work yet. Reload to go back.
+
+---
+
+## Step 3: Change the existing JavaScript
+
+File: `watch/watch.js`
+
+### 3a. Remember if focus mode is on
+
+Find, near the top:
+
+```js
+const $blurMode = $("#blur-mode");
+```
+
+Replace with:
+
+```js
+const $blurMode = $("#blur-mode");
+
+let focusMode = read("focusMode") === "yes"; // is transcript focus on?
+```
+
+`read()` is your own helper, further down in the file. It gets a value from `localStorage`. We can use it before its place in the file because JavaScript loads `function name() {}` functions first.
+
+### 3b. Show a message when there is no transcript
+
+Find, inside `loadTranscript`:
+
+```js
+  $("#transcript").empty().append(rows);
+```
+
+Replace with:
+
+```js
+  $("#transcript").empty().append(rows);
+
+  if (!cues.length) {
+    $("#transcript").append($("<p>", { text: "This video has no transcript yet." }));
+  }
+```
+
+Without this, a video with no transcript would show a big empty box.
+
+### 3c. Show the video title in the bar
+
+Find, inside `selectVideo`:
+
+```js
+  currentItem = item;
+```
+
+Replace with:
+
+```js
+  currentItem = item;
+  $("#focus-title").text(item.title ?? item.slug);
+```
+
+`??` means "if there is no title, use the slug".
+
+### 3d. Never blur in focus mode
+
+Find, inside `applyBlur`:
+
+```js
+  const mode = $blurMode.val();
+
+  $("#lesson")
+    .toggleClass("blurred", mode !== "none") // options 2 and 3
+    .toggleClass("show-current", mode === "current"); // option 3 only
+```
+
+Replace with:
+
+```js
+  const mode = $blurMode.val();
+  const blur = focusMode ? "none" : mode; // never blur in focus mode
+
+  $("#lesson")
+    .toggleClass("blurred", blur !== "none") // options 2 and 3
+    .toggleClass("show-current", blur === "current"); // option 3 only
+```
+
+Leave the rest of the function alone. It still saves `mode`, the user's own choice, so the blur returns when they exit.
+
+### 3e. Always show the transcript in focus mode
+
+Find the whole `applyTranscript` function and replace it with:
+
+```js
+function applyTranscript() {
+  const checked = $showTranscript.prop("checked");
+  const show = focusMode || checked; // always show it in focus mode
+
+  $(".side").prop("hidden", !show);
+  $(".columns").toggleClass("no-transcript", !show);
+
+  try {
+    localStorage.setItem("showTranscript", checked ? "yes" : "no");
+  } catch {}
+}
+```
+
+`checked` is what the user chose, and `show` is what we do now. We save only `checked`, so focus mode never changes their setting.
+
+### 3f. Move the scrolling code
+
+The old `applyTranscript` also scrolled to the current line. Now that should happen only when the user clicks the checkbox.
+
+Find:
+
+```js
+$showTranscript.on("change", applyTranscript);
+applyTranscript();
+```
+
+Replace with:
+
+```js
+$showTranscript.on("change", () => {
+  applyTranscript();
+
+  // it couldn't scroll while hidden, so catch up now
+  if (video.currentTime > 0) scrollToLine(video.currentTime);
+});
+applyTranscript();
+```
+
+**Check:** reload the page. Everything works as before, including the "Subtitles" menu and the "Show transcript" checkbox. The new button still does nothing.
+
+---
+
+## Step 4: Add the focus mode code
+
+File: `watch/watch.js`
+
+Paste all the code in this step, in order, right **after** the last `applyTranscript();` from step 3f and **before** `async function loadPlaylist()`.
+
+### 4a. Keep the reader's place
+
+```js
+// ---------- transcript focus ----------
+
+// make a change to the layout without losing the reader's place
+function keepPlace(change) {
+  const $box = $("#transcript");
+
+  // the first line they can see now
+  const row =
+    $box.is(":visible") &&
+    $box
+      .children()
+      .toArray()
+      .find((p) => $(p).offset().top + $(p).outerHeight() > $box.offset().top + 1);
+
+  change();
+
+  if (row) {
+    // put the same line back at the top
+    $box.stop();
+    $box.scrollTop($box.scrollTop() + $(row).offset().top - $box.offset().top);
+  } else if (video.currentTime > 0) {
+    scrollToLine(video.currentTime);
+  }
+
+  updateJumpButton();
+}
+```
+
+When the text gets bigger or the box gets wider, the lines move, and the reader would lose their place. So this function:
+
+1. finds the first line they can see,
+2. makes the change,
+3. scrolls that same line back to the top.
+
+`change` is a function that we pass in. `change()` runs it.
+
+### 4b. Turn focus mode on and off
+
+```js
+function applyFocus() {
+  $("body").toggleClass("focus-mode", focusMode);
+  $("#focus-toggle").text(focusMode ? "Exit focus" : "Focus on transcript");
+
+  applyBlur();
+  applyTranscript();
+
+  write("focusMode", focusMode ? "yes" : "no");
+}
+
+function toggleFocus() {
+  keepPlace(() => {
+    focusMode = !focusMode;
+    applyFocus();
+  });
+}
+
+$("#focus-toggle").on("click", toggleFocus);
+
+$(document).on("keydown", (event) => {
+  // in fullscreen, Esc should only close fullscreen
+  if (event.key === "Escape" && focusMode && !document.fullscreenElement) {
+    toggleFocus();
+  }
+});
+```
+
+`!focusMode` flips the value: `true` becomes `false`, and `false` becomes `true`. `write()` is your helper that saves to `localStorage`.
+
+### 4c. Change the text size
+
+```js
+const MIN_TEXT = 16;
+const MAX_TEXT = 32;
+let textSize = Number(read("focusTextSize")) || 20;
+
+function setTextSize(size) {
+  textSize = Math.min(MAX_TEXT, Math.max(MIN_TEXT, size)); // stay in range
+
+  keepPlace(() => $("body").css("--focus-size", `${textSize}px`));
+
+  $("#text-smaller").prop("disabled", textSize <= MIN_TEXT);
+  $("#text-larger").prop("disabled", textSize >= MAX_TEXT);
+  write("focusTextSize", textSize);
+}
+
+$("#text-smaller").on("click", () => setTextSize(textSize - 2));
+$("#text-larger").on("click", () => setTextSize(textSize + 2));
+```
+
+This works like your `setSpeed` function. `Math.min` and `Math.max` keep the size between 16 and 32. Then we put it in the `--focus-size` variable that the CSS uses.
+
+### 4d. Start
+
+```js
+applyFocus();
+setTextSize(textSize);
+```
+
+These lines run once when the page loads, to restore the saved settings.
+
+---
+
+## Step 5: Test it
+
+- [ ] Play the video and click **Focus on transcript**. The video keeps playing.
+- [ ] Scroll the transcript. The video stays in place.
+- [ ] Scroll away from the current line. **Show current line** appears and takes you back. (It doesn't show during silence, when no line is being spoken. That is normal.)
+- [ ] Click **A+** and **A−**. The size changes and you keep your place.
+- [ ] Press Esc. The normal layout comes back.
+- [ ] Choose "Blur all lines" and turn off "Show transcript". Focus mode still shows clear text. After you exit, both settings are as you left them.
+- [ ] Click a word. The video pauses and the console shows `Look up: ...`.
+- [ ] Click a time. The video jumps there.
+- [ ] Reload in focus mode. You are still in focus mode, with the same text size.
+- [ ] Open a video with no transcript. You see the message.
+- [ ] Make the window narrow, like a phone. The video is on top and the transcript is below.
+
+## If something goes wrong
+
+| Problem | Look at |
+|---|---|
+| The page stays on "Loading..." | Open the console (F12) and read the red error. It is often a missing `}` or `)`. |
+| `focusMode is not defined` | Step 3a is missing. |
+| `Identifier ... has already been declared` | You pasted the same code twice. |
+| The button does nothing | Check step 4, and that the button's id is `focus-toggle`. |
+| The whole page scrolls in focus mode | Check `min-height: 0` in steps 2b and 2d. |
+| The layout looks wrong | The new CSS must be at the end of the `<style>` block, in order. |
+| The words are still blurred | Check step 3d. |
+
+To start again, undo your changes to the two files. This **deletes** any uncommitted work in them:
+
+```txt
+git restore watch/index.html watch/watch.js
+```
+
+## Next: looking up words
+
+There is free space under the speed buttons for the meaning of a word. When you build that, start from this line in `watch.js`:
+
+```js
+console.log("Look up:", word);
+```
