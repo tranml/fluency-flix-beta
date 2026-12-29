@@ -298,7 +298,7 @@ The grid has two columns and two rows:
 | Row 1 | transcript | video |
 | Row 2 | transcript | settings |
 
-`grid-row: 1 / 3` means "from line 1 to line 3", so the transcript covers both rows. `#transcript` already has `overflow-y: auto`, so it gets its own scroll.
+`grid-row: 1 / 3` means "from line 1 to line 3", so the transcript covers both rows. See [Learn more: grid lines](#learn-more-grid-lines) at the end. `#transcript` already has `overflow-y: auto`, so it gets its own scroll.
 
 ### 2e. Make the text nice to read
 
@@ -775,3 +775,50 @@ $("#status").is(":empty")   // true
 ```
 
 [← Back to step 2a](#2a-the-bar-and-what-to-hide)
+
+---
+
+## Learn more: grid lines
+
+[← Back to step 2d](#2d-transcript-left-video-right)
+
+The "lines" in `grid-row: 1 / 3` are the **edges** of the rows, not the rows themselves. Think of a fence: 2 panels need 3 posts. In the same way, 2 rows have 3 lines.
+
+```
+line 1 ─────────────┬──────────────
+        transcript  │ video          ← row 1
+line 2              ├──────────────
+        transcript  │ settings       ← row 2
+line 3 ─────────────┴──────────────
+```
+
+So `grid-row: 1 / 3` means "start at the top edge (line 1) and stop at the bottom edge (line 3)". That covers row 1 and row 2.
+
+The common mistake is to read it as "rows 1 to 3". There is no row 3 here; `3` is where the box **stops**.
+
+| Code | Covers |
+|---|---|
+| `grid-row: 1 / 2` | row 1 only |
+| `grid-row: 2 / 3` | row 2 only |
+| `grid-row: 1 / 3` | rows 1 and 2 |
+| `grid-row: 1` | row 1 only (short for "start at line 1, take one row") |
+
+That is why the video uses `grid-row: 1` and the settings use `grid-row: 2`, while the transcript needs `1 / 3` to sit beside both of them.
+
+You can also write it this way, which some people find easier to read:
+
+```css
+grid-row: 1 / span 2;  /* start at line 1, cover 2 rows */
+```
+
+Columns work the same way: `grid-column: 1 / 3` would cover both columns.
+
+### See it yourself
+
+1. Finish step 2, then run `$("body").addClass("focus-mode")` in the console.
+2. Open the **Elements** tab in Chrome DevTools.
+3. Click the small **grid** badge next to `<div class="columns">`.
+
+Chrome draws the grid on the page with the line numbers.
+
+[← Back to step 2d](#2d-transcript-left-video-right)
