@@ -92,14 +92,53 @@ $("#dm-form").on("submit", async (event) => {
 const formatDate = (time) =>
     new Date(time).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 
-function messageRow(message) {
-    return $("<li>", { class: "message", "data-id": message.id })
-        .toggleClass("mine", message.senderId === me.id)
-        .append(
-            $("<p>", { text: message.text }),
-            $("<div>", { class: "meta" }).append($("<span>", { text: formatDate(message.createdAt) })),
-        );
+// 63 → "1:03"
+const formatTime = (seconds) =>
+    `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+// "From Chat", or "From Chat, about 34. Br and Pr Blends part 1/5"
+function sourceText(message) {
+    let text = `From ${message.sourceTitle}`;
+    if (message.time !== null) text += ` at ${formatTime(message.time)}`;
+    if (message.topicTitle !== message.sourceTitle) text += `, about ${message.topicTitle}`;
+    return text;
 }
+
+function messageRow(message) {
+    const $meta = $("<div>", { class: "meta" }).append(
+        $("<button>", { type: "button", text: sourceText(message), title: "Show only this topic" }).on(
+            "click",
+            () => openChat(current, { id: message.topic, title: message.topicTitle }),
+        ),
+    );
+
+    if (message.source === "watch") {
+        const lesson = new URLSearchParams({ playlist: message.playlist, slug: message.video });
+        $meta.append($("<a>", { href: `/watch/?${lesson}`, text: "Open lesson" }));
+    }
+
+    $meta.append(
+        $("<button>", { type: "button", text: "Reply" }).on("click", () => setReply(message)),
+        $("<span>", { text: formatDate(message.createdAt) }),
+    );
+
+    const $row = $("<li>", { class: "message", "data-id": message.id });
+    $row.toggleClass("mine", message.senderId === me.id);
+    if (message.replyToId)
+        $row.append($("<p>", { class: "quote", text: `@${message.replySender}: ${message.replyText}` }));
+    return $row.append($("<p>", { text: message.text }), $meta);
+}
+
+function setReply(message) {
+    replyTo = message;
+    $("#reply-bar").prop("hidden", !message);
+    if (!message) return;
+    $("#reply-text").text(`Reply to @${message.sender}: ${message.text}`);
+    $("#text").trigger("focus");
+}
+
+$("#cancel-reply").on("click", () => setReply(null));
+$("#show-all").on("click", () => openChat(current));
 
 // put a message in its place; does nothing if it's already on the page
 function addMessage(message) {
@@ -115,8 +154,13 @@ const scroller = $("#scroller")[0];
 const isAtEnd = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
 const scrollToEnd = () => (scroller.scrollTop = scroller.scrollHeight);
 
-async function openChat(chat) {
+// newTopic: { id, title } to filter, or nothing to show all messages
+async function openChat(chat, newTopic = null) {
     const thisLoad = ++loadNumber;
+    topic = newTopic;
+    setReply(null);
+    $("#filter-bar").prop("hidden", !topic);
+    $("#filter-text").text(topic ? `Only messages about: ${topic.title}` : "");
     if (current?.id !== chat.id) $("#text").val(""); // don't send a draft to the wrong person
     current = chat;
 
@@ -129,7 +173,7 @@ async function openChat(chat) {
     markCurrentChat();
 
     try {
-        const page = await client.messages(chat.id);
+        const page = await client.messages(chat.id, topic ? { topic: topic.id } : {});
         if (thisLoad !== loadNumber) return; // the user opened another chat meanwhile
         page.messages.forEach(addMessage);
         $("#older").prop("hidden", !page.hasMore);
@@ -144,7 +188,7 @@ $("#older").on("click", async () => {
     const before = $("#messages").children().first().attr("data-id");
     $("#older").prop("disabled", true);
     try {
-        const page = await client.messages(current.id, { before });
+        const page = await client.messages(current.id, topic ? { before, topic: topic.id } : { before });
         if (thisLoad !== loadNumber) return;
         const oldHeight = scroller.scrollHeight;
         const oldTop = scroller.scrollTop;
@@ -184,8 +228,13 @@ $("#send-form").on("submit", async (event) => {
 
         if (current.id === chat.id) {
             if ($("#text").val().trim() === text) $("#text").val("");
-            addMessage(message);
-            scrollToEnd();
+            if (replyTo?.id === replyToId) setReply(null);
+            if (topic && message.topic !== topic.id) {
+                openChat(chat); // our message isn't part of this filter, so show everything
+            } else {
+                addMessage(message);
+                scrollToEnd();
+            }
         }
         await loadChats();
     } catch (error) {
