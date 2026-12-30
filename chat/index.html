@@ -219,7 +219,16 @@
             border-bottom: 1px solid var(--ffcom-border);
         }
 
+        #blocked-note {
+            margin: 0;
+            padding: 16px;
+            border-top: 1px solid var(--ffcom-border);
+            color: var(--ffcom-text-muted);
+        }
+
         .bar h2 {
+            flex: 1;
+            /* pushes the Block button to the right */
             margin: 0;
             font-size: 18px;
         }
@@ -370,6 +379,7 @@
                 <div class="bar">
                     <button type="button" id="back">← Chats</button>
                     <h2 id="chat-title"></h2>
+                    <button type="button" id="block">Block</button>
                 </div>
 
                 <div class="bar" id="filter-bar" hidden>
@@ -386,6 +396,8 @@
                     <span id="reply-text"></span>
                     <button type="button" id="cancel-reply">Cancel</button>
                 </div>
+
+                <p id="blocked-note" hidden>You blocked this person. You can't write to each other.</p>
 
                 <form id="send-form">
                     <textarea id="text" rows="1" maxlength="4000" placeholder="Write a message..."

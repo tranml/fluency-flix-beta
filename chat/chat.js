@@ -194,6 +194,7 @@ async function openChat(chat, newTopic = null) {
     $("#open-chat").prop("hidden", false);
     $("#chat-app").addClass("chat-open");
     $("#chat-title").text(`@${chat.title}`);
+    $("#block").prop("hidden", true); // until we know if this person is blocked
     $("#messages").empty();
     $("#older").prop("hidden", true);
     markCurrentChat();
@@ -203,6 +204,8 @@ async function openChat(chat, newTopic = null) {
         if (thisLoad !== loadNumber) return; // the user opened another chat meanwhile
         page.messages.forEach(addMessage);
         $("#older").prop("hidden", !page.hasMore);
+        showBlocked(page.blocked);
+        $("#block").prop("hidden", false);
         scrollToEnd();
     } catch (error) {
         if (thisLoad === loadNumber) showError(error);
@@ -230,6 +233,35 @@ $("#older").on("click", async () => {
 });
 
 $("#back").on("click", () => $("#chat-app").removeClass("chat-open"));
+
+/* ---------- blocking ---------- */
+
+let isBlocked = false; // did I block the person in the open chat?
+
+// show the message box, or the note that says why it's gone
+function showBlocked(blocked) {
+    isBlocked = blocked;
+    $("#block").text(blocked ? "Unblock" : "Block");
+    $("#blocked-note").prop("hidden", !blocked);
+    $("#send-form").prop("hidden", blocked);
+}
+
+$("#block").on("click", async () => {
+    const chat = current;
+    const block = !isBlocked;
+    if (block && !confirm(`Block @${chat.title}? You won't be able to write to each other.`)) return;
+
+    $("#block").prop("disabled", true);
+    try {
+        const { blocked } = await client.setBlocked(chat.id, block);
+        $("#status").text(`You are @${me.username}`); // remove an old error
+        if (current.id === chat.id) showBlocked(blocked); // the user may have opened another chat
+    } catch (error) {
+        showError(error);
+    } finally {
+        $("#block").prop("disabled", false);
+    }
+});
 
 /* ---------- sending ---------- */
 

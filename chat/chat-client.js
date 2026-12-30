@@ -131,6 +131,7 @@ export function createChatClient({ getSource, onMessage, onConnection }) {
     setUsername: (username) => api("/me", { username }),
     chats: () => api("/chats"),
     openDm: (username) => api("/dms", { username }),
+    setBlocked: (chatId, blocked) => api(`/chats/${chatId}/block`, { blocked }),
 
     // options: { before, topic }
     messages: (chatId, options = {}) =>
