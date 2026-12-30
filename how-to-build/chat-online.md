@@ -300,12 +300,12 @@ Do this first, because the online database is empty. Usernames from your compute
 
 Use two accounts: a normal window and a private window. A phone is even better, because it tests a different device and connection.
 
-- [ ] Both accounts choose a username and see the privacy note.
-- [ ] Both say "● Online".
-- [ ] A message appears on the other side without a reload.
-- [ ] Block and Unblock work.
-- [ ] Turn the phone's internet off, send it two messages, and turn it on again. Both arrive.
-- [ ] The homepage and a lesson still work.
+- [x] Both accounts choose a username and see the privacy note.
+- [x] Both say "● Online".
+- [x] A message appears on the other side without a reload.
+- [x] Block and Unblock work.
+- [x] Turn the phone's internet off, send it two messages, and turn it on again. Both arrive.
+- [x] The homepage and a lesson still work.
 
 Your test accounts don't appear in anyone's list. Friends only find someone by typing the exact username.
 
