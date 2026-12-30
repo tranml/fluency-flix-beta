@@ -10,6 +10,7 @@ let unsent = null; // the last message that we tried to send
 let loadNumber = 0; // ignores slow answers for a chat the user already left
 
 let listTimer;
+let listNumber = 0; // ignores an old list that arrives after a newer one
 
 const client = createChatClient({
     getSource: () => ({ page: "chat" }),
@@ -20,6 +21,7 @@ const client = createChatClient({
             const wasAtEnd = isAtEnd();
             addMessage(message);
             if (wasAtEnd) scrollToEnd(); // don't move someone who is reading old messages
+            markRead();
         }
         refreshChatsSoon();
     },
@@ -77,7 +79,14 @@ $("#username-form").on("submit", async (event) => {
 /* ---------- chat list ---------- */
 
 async function loadChats() {
+    const thisList = ++listNumber;
     const chats = await client.chats();
+    if (thisList !== listNumber) return;
+
+    // you are reading this chat right now, so don't flash a number for it
+    const open = chats.find((chat) => chat.id === current?.id);
+    if (open && isLooking()) open.unread = 0;
+    showTotal(chats);
     $("#chats")
         .empty()
         .append(
@@ -85,6 +94,7 @@ async function loadChats() {
                 $("<li>").append(
                     $("<button>", { type: "button", "data-id": chat.id })
                         .append(
+                            unreadBadge(chat.unread),
                             $("<strong>", { text: `@${chat.title}` }),
                             $("<span>", { text: chat.lastText ?? "No messages yet" }),
                         )
@@ -183,6 +193,7 @@ const scrollToEnd = () => (scroller.scrollTop = scroller.scrollHeight);
 // newTopic: { id, title } to filter, or nothing to show all messages
 async function openChat(chat, newTopic = null) {
     const thisLoad = ++loadNumber;
+    readUpTo = 0;
     topic = newTopic;
     setReply(null);
     $("#filter-bar").prop("hidden", !topic);
@@ -207,6 +218,7 @@ async function openChat(chat, newTopic = null) {
         showBlocked(page.blocked);
         $("#block").prop("hidden", false);
         scrollToEnd();
+        markRead();
     } catch (error) {
         if (thisLoad === loadNumber) showError(error);
     }
@@ -233,6 +245,53 @@ $("#older").on("click", async () => {
 });
 
 $("#back").on("click", () => $("#chat-app").removeClass("chat-open"));
+
+/* ---------- unread ---------- */
+
+let readUpTo = 0; // the last message in the open chat that we told the server about
+
+// can the user really see the newest messages of the open chat?
+const isLooking = () =>
+    !document.hidden && // this browser tab is in front
+    !topic && // no filter is hiding messages
+    $("#open-chat").is(":visible") && // on a phone, the chat list covers the chat
+    isAtEnd();
+
+// move my bookmark, if there is something new on the screen
+async function markRead() {
+    const lastId = Number($("#messages").children().last().attr("data-id") ?? 0);
+    if (lastId <= readUpTo || !isLooking()) return;
+
+    readUpTo = lastId;
+    try {
+        await client.markRead(current.id, lastId);
+        refreshChatsSoon();
+    } catch (error) {
+        readUpTo = 0; // try again the next time something happens
+        console.error(error);
+    }
+}
+
+// the number next to a chat, or nothing
+const unreadBadge = (count) =>
+    count ? $("<b>", { class: "unread", title: "Unread messages", text: count > 99 ? "99+" : count }) : null;
+
+const pageTitle = document.title;
+
+// "(3) Chat | FLUENCY FLIX BETA"
+function showTotal(chats) {
+    const total = chats.reduce((sum, chat) => sum + chat.unread, 0);
+    document.title = total ? `(${total > 99 ? "99+" : total}) ${pageTitle}` : pageTitle;
+}
+
+$("#scroller").on("scroll", markRead);
+
+// the user came back to this tab
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !me?.username) return;
+    markRead();
+    refreshChatsSoon(); // maybe you read something on your phone meanwhile
+});
 
 /* ---------- blocking ---------- */
 
