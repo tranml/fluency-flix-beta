@@ -7,7 +7,10 @@ const JWKS = createRemoteJWKSet(new URL(
     'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
 ))
 
-export const requireAuth = defineMiddleware(async (c, next) => {
+// what requireAuth leaves behind for the routes: c.get('userId')
+export type AuthEnv = { Variables: { userId: string } }
+
+export const requireAuth = defineMiddleware<AuthEnv>(async (c, next) => {
     const header = c.req.header('Authorization')
     if (!header?.startsWith('Bearer ')) return c.json({ error: 'Please log in' }, 401)
 
@@ -18,6 +21,7 @@ export const requireAuth = defineMiddleware(async (c, next) => {
             audience: env.FIREBASE_PROJECT_ID,
         })
         if (!payload.sub) throw new Error('Token has no user ID')
+        c.set('userId', payload.sub)
     } catch {
         return c.json({ error: 'Invalid or expired token' }, 401)
     }

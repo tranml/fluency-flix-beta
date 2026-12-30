@@ -22,7 +22,7 @@ function nextPage() {
   if (!next) return null;
   const url = new URL(next, location.origin);
   const allowed =
-    url.pathname.startsWith("/watch/") || url.pathname === "/stats/";
+    url.pathname.startsWith("/watch/") || url.pathname === "/stats/" || url.pathname === "/chat/";
   return url.origin === location.origin && allowed ? url.href : null;
 }
 

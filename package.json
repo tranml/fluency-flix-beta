@@ -6,6 +6,7 @@
     "build": "cf build",
     "deploy": "cf deploy",
     "typecheck": "cf workers types && tsc",
+    "db:local": "node scripts/migrate-local.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },

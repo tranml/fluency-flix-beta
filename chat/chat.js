@@ -1,0 +1,311 @@
+import { auth } from "/firebase.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { createChatClient, errorText } from "/chat/chat-client.js";
+
+let me = null; // { id, username }
+let current = null; // the open chat: { id, title }
+let topic = null; // the filter, or null to show everything
+let replyTo = null; // the message we are answering
+let unsent = null; // the last message that we tried to send
+let loadNumber = 0; // ignores slow answers for a chat the user already left
+
+let listTimer;
+
+const client = createChatClient({
+    getSource: () => ({ page: "chat" }),
+
+    onMessage(message) {
+        const isVisible = message.chatId === current?.id && (!topic || message.topic === topic.id);
+        if (isVisible) {
+            const wasAtEnd = isAtEnd();
+            addMessage(message);
+            if (wasAtEnd) scrollToEnd(); // don't move someone who is reading old messages
+        }
+        refreshChatsSoon();
+    },
+
+    onConnection(isOnline) {
+        $("#connection").text(isOnline ? "● Online" : "○ Connecting...");
+        if (isOnline) refreshChatsSoon();
+    },
+});
+
+// many messages can arrive together; load the list once for all of them
+function refreshChatsSoon() {
+    clearTimeout(listTimer);
+    listTimer = setTimeout(() => loadChats().catch(console.error), 200);
+}
+
+function showError(error) {
+    $("#status").text(errorText(error));
+    console.error(error);
+}
+
+async function startChatting() {
+    $("#username-form").prop("hidden", true);
+    $("#chat-app").prop("hidden", false);
+    $("#status").text(`You are @${me.username}`);
+    client.connect();
+    await loadChats();
+}
+
+onAuthStateChanged(auth, async (user) => {
+    if (!user) return location.replace(`/?${new URLSearchParams({ next: "/chat/" })}`);
+    if (me && me.id !== user.uid) return location.reload(); // another account
+    if (me) return;
+
+    try {
+        me = await client.me();
+        if (me.username) return await startChatting();
+        $("#status").text("");
+        $("#username-form").prop("hidden", false);
+    } catch (error) {
+        showError(error);
+    }
+});
+
+$("#username-form").on("submit", async (event) => {
+    event.preventDefault();
+    try {
+        me = await client.setUsername($("#username").val());
+        await startChatting();
+    } catch (error) {
+        showError(error);
+    }
+});
+
+/* ---------- chat list ---------- */
+
+async function loadChats() {
+    const chats = await client.chats();
+    $("#chats")
+        .empty()
+        .append(
+            chats.map((chat) =>
+                $("<li>").append(
+                    $("<button>", { type: "button", "data-id": chat.id })
+                        .append(
+                            $("<strong>", { text: `@${chat.title}` }),
+                            $("<span>", { text: chat.lastText ?? "No messages yet" }),
+                        )
+                        .on("click", () => openChat(chat)),
+                ),
+            ),
+        );
+    markCurrentChat();
+}
+
+function markCurrentChat() {
+    $("#chats button").removeAttr("aria-current");
+    if (current) $(`#chats button[data-id="${current.id}"]`).attr("aria-current", "true");
+}
+
+$("#dm-form").on("submit", async (event) => {
+    event.preventDefault();
+    try {
+        const chat = await client.openDm($("#dm-username").val());
+        $("#dm-username").val("");
+        $("#status").text(`You are @${me.username}`);
+        openChat(chat);
+        await loadChats();
+    } catch (error) {
+        showError(error);
+    }
+});
+
+/* ---------- conversation ---------- */
+
+const formatDate = (time) =>
+    new Date(time).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+
+// 63 → "1:03"
+const formatTime = (seconds) =>
+    `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+// "From Chat", or "From Chat, about 34. Br and Pr Blends part 1/5"
+function sourceText(message) {
+    let text = `From ${message.sourceTitle}`;
+    if (message.time !== null) text += ` at ${formatTime(message.time)}`;
+    if (message.topicTitle !== message.sourceTitle) text += `, about ${message.topicTitle}`;
+    return text;
+}
+
+function messageRow(message) {
+    const $meta = $("<div>", { class: "meta" }).append(
+        $("<button>", { type: "button", text: sourceText(message), title: "Show only this topic" }).on(
+            "click",
+            () => openChat(current, { id: message.topic, title: message.topicTitle }),
+        ),
+    );
+
+    if (message.source === "watch") {
+        const lesson = new URLSearchParams({ playlist: message.playlist, slug: message.video });
+        $meta.append($("<a>", { href: `/watch/?${lesson}`, text: "Open lesson" }));
+    }
+
+    $meta.append(
+        $("<button>", { type: "button", text: "Reply" }).on("click", () => setReply(message)),
+        $("<span>", { text: formatDate(message.createdAt) }),
+    );
+
+    const $row = $("<li>", { class: "message", "data-id": message.id });
+    $row.toggleClass("mine", message.senderId === me.id);
+    if (message.replyToId)
+        $row.append($("<p>", { class: "quote", text: `@${message.replySender}: ${message.replyText}` }));
+    return $row.append($("<p>", { text: message.text }), $meta);
+}
+
+function setReply(message) {
+    replyTo = message;
+    $("#reply-bar").prop("hidden", !message);
+    if (!message) return;
+    $("#reply-text").text(`Reply to @${message.sender}: ${message.text}`);
+    $("#text").trigger("focus");
+}
+
+$("#cancel-reply").on("click", () => setReply(null));
+$("#show-all").on("click", () => openChat(current));
+
+// put a message in its place; does nothing if it's already on the page
+function addMessage(message) {
+    const rows = $("#messages").children().toArray();
+    if (rows.some((row) => Number(row.dataset.id) === message.id)) return;
+
+    const next = rows.find((row) => Number(row.dataset.id) > message.id);
+    if (next) messageRow(message).insertBefore(next);
+    else $("#messages").append(messageRow(message));
+}
+
+const scroller = $("#scroller")[0];
+const isAtEnd = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
+const scrollToEnd = () => (scroller.scrollTop = scroller.scrollHeight);
+
+// newTopic: { id, title } to filter, or nothing to show all messages
+async function openChat(chat, newTopic = null) {
+    const thisLoad = ++loadNumber;
+    topic = newTopic;
+    setReply(null);
+    $("#filter-bar").prop("hidden", !topic);
+    $("#filter-text").text(topic ? `Only messages about: ${topic.title}` : "");
+    if (current?.id !== chat.id) $("#text").val(""); // don't send a draft to the wrong person
+    current = chat;
+
+    $("#no-chat").prop("hidden", true);
+    $("#open-chat").prop("hidden", false);
+    $("#chat-app").addClass("chat-open");
+    $("#chat-title").text(`@${chat.title}`);
+    $("#block").prop("hidden", true); // until we know if this person is blocked
+    $("#messages").empty();
+    $("#older").prop("hidden", true);
+    markCurrentChat();
+
+    try {
+        const page = await client.messages(chat.id, topic ? { topic: topic.id } : {});
+        if (thisLoad !== loadNumber) return; // the user opened another chat meanwhile
+        page.messages.forEach(addMessage);
+        $("#older").prop("hidden", !page.hasMore);
+        showBlocked(page.blocked);
+        $("#block").prop("hidden", false);
+        scrollToEnd();
+    } catch (error) {
+        if (thisLoad === loadNumber) showError(error);
+    }
+}
+
+$("#older").on("click", async () => {
+    const thisLoad = loadNumber;
+    const before = $("#messages").children().first().attr("data-id");
+    $("#older").prop("disabled", true);
+    try {
+        const page = await client.messages(current.id, topic ? { before, topic: topic.id } : { before });
+        if (thisLoad !== loadNumber) return;
+        const oldHeight = scroller.scrollHeight;
+        const oldTop = scroller.scrollTop;
+        page.messages.forEach(addMessage);
+        $("#older").prop("hidden", !page.hasMore);
+        // keep the reader's place while rows appear above it
+        scroller.scrollTop = oldTop + scroller.scrollHeight - oldHeight;
+    } catch (error) {
+        showError(error);
+    } finally {
+        $("#older").prop("disabled", false);
+    }
+});
+
+$("#back").on("click", () => $("#chat-app").removeClass("chat-open"));
+
+/* ---------- blocking ---------- */
+
+let isBlocked = false; // did I block the person in the open chat?
+
+// show the message box, or the note that says why it's gone
+function showBlocked(blocked) {
+    isBlocked = blocked;
+    $("#block").text(blocked ? "Unblock" : "Block");
+    $("#blocked-note").prop("hidden", !blocked);
+    $("#send-form").prop("hidden", blocked);
+}
+
+$("#block").on("click", async () => {
+    const chat = current;
+    const block = !isBlocked;
+    if (block && !confirm(`Block @${chat.title}? You won't be able to write to each other.`)) return;
+
+    $("#block").prop("disabled", true);
+    try {
+        const { blocked } = await client.setBlocked(chat.id, block);
+        $("#status").text(`You are @${me.username}`); // remove an old error
+        if (current.id === chat.id) showBlocked(blocked); // the user may have opened another chat
+    } catch (error) {
+        showError(error);
+    } finally {
+        $("#block").prop("disabled", false);
+    }
+});
+
+/* ---------- sending ---------- */
+
+$("#send-form").on("submit", async (event) => {
+    event.preventDefault();
+    const text = $("#text").val().trim();
+    if (!text || $("#send").prop("disabled")) return;
+
+    const chat = current;
+    const replyToId = replyTo?.id ?? null;
+
+    // same message as the failed one? then use the same ID, so it's saved only once
+    const isRetry =
+        unsent?.chatId === chat.id && unsent.text === text && unsent.replyToId === replyToId;
+    if (!isRetry) unsent = { chatId: chat.id, text, replyToId, clientId: crypto.randomUUID() };
+
+    $("#send").prop("disabled", true);
+    try {
+        const message = await client.send(chat.id, unsent);
+        unsent = null;
+        $("#status").text(`You are @${me.username}`);
+
+        if (current.id === chat.id) {
+            if ($("#text").val().trim() === text) $("#text").val("");
+            if (replyTo?.id === replyToId) setReply(null);
+            if (topic && message.topic !== topic.id) {
+                openChat(chat); // our message isn't part of this filter, so show everything
+            } else {
+                addMessage(message);
+                scrollToEnd();
+            }
+        }
+        await loadChats();
+    } catch (error) {
+        showError(error); // the text stays in the box, so the user can try again
+    } finally {
+        $("#send").prop("disabled", false);
+    }
+});
+
+// Enter sends, Shift+Enter makes a new line
+$("#text").on("keydown", (event) => {
+    // isComposing: the keyboard is still building a letter, for example in Vietnamese
+    if (event.key !== "Enter" || event.shiftKey || event.originalEvent.isComposing) return;
+    event.preventDefault();
+    $("#send-form").trigger("submit");
+});
