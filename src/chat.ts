@@ -59,7 +59,12 @@ chat.post('/me', async (c) => {
 // my chats, newest first
 chat.get('/chats', async (c) => {
     const { results } = await env.DB.prepare(
-        `SELECT chats.id, users.username AS title, last.body AS lastText
+        `SELECT chats.id, users.username AS title, last.body AS lastText,
+       (SELECT COUNT(*) FROM (
+         SELECT 1 FROM messages
+         WHERE chat_id = chats.id AND id > mine.last_read_id AND sender_id <> mine.user_id
+         LIMIT 100
+       )) AS unread
      FROM members AS mine
      JOIN chats ON chats.id = mine.chat_id
      JOIN members AS other ON other.chat_id = chats.id AND other.user_id <> mine.user_id
@@ -250,6 +255,28 @@ chat.get('/chats/:id/messages', async (c) => {
     if (!after) page.reverse() // always send oldest first
     const { byMe } = await findBlocks(chatId, c.get('userId'))
     return c.json({ messages: page.map(toMessage), hasMore, blocked: byMe })
+})
+
+// "I have read everything up to this message": { lastId: 105 }
+chat.post('/chats/:id/read', async (c) => {
+    const chatId = Number(c.req.param('id'))
+    const userId = c.get('userId')
+    if (!(await isMember(chatId, userId))) return c.json({ error: 'Chat not found' }, 404)
+
+    const body = await readBody(c.req.raw)
+    if (!Number.isSafeInteger(body?.lastId)) return c.json({ error: 'Bad message ID' }, 400)
+
+    // MAX: the bookmark only moves forward
+    // the inner SELECT: never past the last message that really exists in this chat
+    await env.DB.prepare(
+        `UPDATE members
+     SET last_read_id = MAX(last_read_id, COALESCE(
+       (SELECT MAX(id) FROM messages WHERE chat_id = ? AND id <= ?), 0))
+     WHERE chat_id = ? AND user_id = ?`,
+    )
+        .bind(chatId, body.lastId, chatId, userId)
+        .run()
+    return c.json({ ok: true })
 })
 
 // tell every member's open tabs, including the sender's other tabs

@@ -140,7 +140,9 @@ describe('messages', () => {
 
         const { body } = await call('id-mai', `/chats/${dm}/messages`)
         expect(body.messages).toContainEqual(sent.body)
-        expect((await call('id-mai', '/chats')).body).toEqual([{ id: dm, title: 'luan', lastText: 'Hello' }])
+        expect((await call('id-mai', '/chats')).body).toEqual([
+            { id: dm, title: 'luan', lastText: 'Hello', unread: 1 },
+        ])
 
         await vi.waitFor(() => expect(delivered.map((d) => d.to).sort()).toEqual(['id-luan', 'id-mai']))
         expect(delivered[0].message).toEqual(sent.body)
@@ -342,5 +344,53 @@ describe('blocking', () => {
     it('refuses strangers and bad data', async () => {
         expect((await block('id-john', true)).status).toBe(404)
         expect((await block('id-anna', 'yes')).status).toBe(400)
+    })
+})
+
+describe('unread counts', () => {
+    let chat: number
+    const send = async (user: string) =>
+        (await call(user, `/chats/${chat}/messages`, message('Hi'))).body.id as number
+    const read = (user: string, lastId: unknown) => call(user, `/chats/${chat}/read`, { lastId })
+    const unread = async (user: string) =>
+        (await call(user, '/chats')).body.find((c: any) => c.id === chat).unread
+
+    beforeAll(async () => {
+        for (const name of ['rita', 'sam']) await call(`id-${name}`, '/me', { username: name })
+        chat = (await call('id-rita', '/dms', { username: 'sam' })).body.id
+    })
+
+    it('counts only messages from the other person', async () => {
+        expect(await unread('id-sam')).toBe(0)
+        await send('id-rita')
+        await send('id-rita')
+        expect(await unread('id-sam')).toBe(2)
+        expect(await unread('id-rita')).toBe(0)
+    })
+
+    it('loading messages does not mark them as read', async () => {
+        await call('id-sam', `/chats/${chat}/messages`)
+        expect(await unread('id-sam')).toBe(2)
+    })
+
+    it('reads up to a message, and never goes back', async () => {
+        const third = await send('id-rita')
+        await send('id-rita')
+        await read('id-sam', third)
+        expect(await unread('id-sam')).toBe(1)
+        await read('id-sam', third - 1)
+        expect(await unread('id-sam')).toBe(1)
+    })
+
+    it('a number that is too big does not hide future messages', async () => {
+        await read('id-sam', 999_999_999)
+        expect(await unread('id-sam')).toBe(0)
+        await send('id-rita')
+        expect(await unread('id-sam')).toBe(1)
+    })
+
+    it('refuses strangers and bad data', async () => {
+        expect((await read('id-john', 1)).status).toBe(404)
+        expect((await read('id-sam', 'all')).status).toBe(400)
     })
 })
