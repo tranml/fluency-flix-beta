@@ -282,3 +282,65 @@ describe('rate limits', () => {
         expect((await call('id-friend20', '/dms', { username: 'busy' })).status).toBe(200)
     })
 })
+
+describe('blocking', () => {
+    let chat: number
+    const block = (user: string, blocked: unknown) => call(user, `/chats/${chat}/block`, { blocked })
+    const send = (user: string) => call(user, `/chats/${chat}/messages`, message('Hi'))
+    const open = (user: string) => call(user, `/chats/${chat}/messages`)
+
+    beforeAll(async () => {
+        for (const name of ['anna', 'bob']) await call(`id-${name}`, '/me', { username: name })
+        chat = (await call('id-anna', '/dms', { username: 'bob' })).body.id
+        await send('id-bob')
+    })
+
+    it('stops messages in both directions', async () => {
+        expect((await block('id-anna', true)).body).toEqual({ blocked: true })
+        expect((await block('id-anna', true)).status).toBe(200) // twice is fine
+
+        delivered.length = 0
+        expect((await send('id-bob')).status).toBe(403)
+        expect((await send('id-anna')).status).toBe(403)
+        expect(delivered).toEqual([])
+    })
+
+    it('keeps old messages, and only the blocker sees the block', async () => {
+        const anna = (await open('id-anna')).body
+        const bob = (await open('id-bob')).body
+        expect(anna.blocked).toBe(true)
+        expect(bob.blocked).toBe(false)
+        expect(anna.messages).toHaveLength(1)
+        expect(bob.messages).toHaveLength(1)
+    })
+
+    it('only the blocker can unblock', async () => {
+        await block('id-bob', false)
+        expect((await send('id-bob')).status).toBe(403)
+
+        await block('id-anna', false)
+        expect((await send('id-bob')).status).toBe(201)
+        expect((await send('id-anna')).status).toBe(201)
+    })
+
+    it('stays blocked until both people unblock', async () => {
+        await block('id-anna', true)
+        await block('id-bob', true)
+        await block('id-anna', false)
+        expect((await send('id-anna')).status).toBe(403)
+        await block('id-bob', false)
+        expect((await send('id-anna')).status).toBe(201)
+    })
+
+    it('does not touch other chats', async () => {
+        await block('id-anna', true)
+        const other = (await call('id-bob', '/dms', { username: 'mai' })).body.id
+        expect((await call('id-bob', `/chats/${other}/messages`, message('Hi'))).status).toBe(201)
+        await block('id-anna', false)
+    })
+
+    it('refuses strangers and bad data', async () => {
+        expect((await block('id-john', true)).status).toBe(404)
+        expect((await block('id-anna', 'yes')).status).toBe(400)
+    })
+})

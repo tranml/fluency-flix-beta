@@ -119,6 +119,57 @@ const isMember = async (chatId: number, userId: string) =>
         .bind(chatId, userId)
         .first()) !== null
 
+// did one of the two people in this DM block the other? both can be true
+async function findBlocks(chatId: number, userId: string) {
+    const { results } = await env.DB.prepare(
+        `SELECT blocks.blocker_id AS blocker
+     FROM chats
+     JOIN members AS a ON a.chat_id = chats.id
+     JOIN members AS b ON b.chat_id = chats.id
+     JOIN blocks ON blocks.blocker_id = a.user_id AND blocks.blocked_id = b.user_id
+     WHERE chats.id = ? AND chats.kind = 'dm'`,
+    )
+        .bind(chatId)
+        .all<{ blocker: string }>()
+
+    return {
+        byMe: results.some((row) => row.blocker === userId),
+        byOther: results.some((row) => row.blocker !== userId),
+    }
+}
+
+// block or unblock the other person in a DM: { blocked: true } or { blocked: false }
+chat.post('/chats/:id/block', async (c) => {
+    const chatId = Number(c.req.param('id'))
+    const userId = c.get('userId')
+    if (!(await isMember(chatId, userId))) return c.json({ error: 'Chat not found' }, 404)
+
+    const body = await readBody(c.req.raw)
+    if (typeof body?.blocked !== 'boolean') return c.json({ error: 'Say if you want to block or unblock' }, 400)
+
+    const otherId = await env.DB.prepare(
+        `SELECT members.user_id FROM members
+     JOIN chats ON chats.id = members.chat_id
+     WHERE chats.id = ? AND chats.kind = 'dm' AND members.user_id <> ?`,
+    )
+        .bind(chatId, userId)
+        .first<string>('user_id')
+    if (!otherId) return c.json({ error: 'You can only block someone in a DM' }, 400)
+
+    if (body.blocked)
+        await env.DB.prepare(
+            'INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+        )
+            .bind(userId, otherId, Date.now())
+            .run()
+    else
+        await env.DB.prepare('DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?')
+            .bind(userId, otherId)
+            .run()
+
+    return c.json({ blocked: body.blocked })
+})
+
 type MessageRow = {
     id: number
     chatId: number
@@ -197,7 +248,8 @@ chat.get('/chats/:id/messages', async (c) => {
     const hasMore = results.length > PAGE_SIZE
     const page = results.slice(0, PAGE_SIZE)
     if (!after) page.reverse() // always send oldest first
-    return c.json({ messages: page.map(toMessage), hasMore })
+    const { byMe } = await findBlocks(chatId, c.get('userId'))
+    return c.json({ messages: page.map(toMessage), hasMore, blocked: byMe })
 })
 
 // tell every member's open tabs, including the sender's other tabs
@@ -236,6 +288,10 @@ chat.post('/chats/:id/messages', async (c) => {
     const chatId = Number(c.req.param('id'))
     const userId = c.get('userId')
     if (!(await isMember(chatId, userId))) return c.json({ error: 'Chat not found' }, 404)
+
+    const blocks = await findBlocks(chatId, userId)
+    if (blocks.byMe) return c.json({ error: 'You blocked this person. Unblock them to write' }, 403)
+    if (blocks.byOther) return c.json({ error: "You can't send messages to this person" }, 403)
 
     const body = await readBody(c.req.raw)
     const text = typeof body?.text === 'string' ? body.text.trim() : ''
