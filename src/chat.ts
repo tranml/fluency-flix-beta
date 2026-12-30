@@ -6,6 +6,12 @@ import { findPlaylist, findVideo } from './library'
 const PAGE_SIZE = 50
 const MAX_LENGTH = 4000
 
+// rate limits for each user
+const MINUTE = 60_000
+const DAY = 24 * 60 * MINUTE
+const MESSAGES_PER_MINUTE = 30
+const NEW_CHATS_PER_DAY = 20
+
 const chat = new Hono<AuthEnv>()
 
 // what the browser sent, or null if it isn't JSON
@@ -93,13 +99,17 @@ chat.post('/dms', async (c) => {
     // a batch is all or nothing, so a chat never exists without its members
     await env.DB.batch([
         env.DB.prepare(
-            "INSERT INTO chats (kind, dm_key, created_at) VALUES ('dm', ?, ?) ON CONFLICT DO NOTHING",
-        ).bind(key, Date.now()),
+            `INSERT INTO chats (kind, dm_key, created_at, created_by)
+     SELECT 'dm', ?, ?, ?
+     WHERE (SELECT COUNT(*) FROM chats WHERE created_by = ? AND created_at > ?) < ?
+     ON CONFLICT DO NOTHING`,
+        ).bind(key, Date.now(), me.id, me.id, Date.now() - DAY, NEW_CHATS_PER_DAY),
         addMember.bind(me.id, key),
         addMember.bind(other.id, key),
     ])
 
     const id = await env.DB.prepare('SELECT id FROM chats WHERE dm_key = ?').bind(key).first<number>('id')
+    if (id === null) return c.json({ error: 'You started too many new chats today. Try again tomorrow' }, 429)
     return c.json({ id, title: other.username })
 })
 
@@ -253,26 +263,29 @@ chat.post('/chats/:id/messages', async (c) => {
         topic = parent.topic
     }
 
-    // a retry has the same client_id, so it does nothing here
+    // saves nothing if this is a retry (same client_id) or if the user is over the limit
     await env.DB.prepare(
         `INSERT INTO messages (chat_id, sender_id, client_id, body, created_at,
        source, source_playlist, source_video, source_time, reply_to_id, topic)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+     WHERE (SELECT COUNT(*) FROM messages WHERE sender_id = ? AND created_at > ?) < ?
      ON CONFLICT (sender_id, client_id) DO NOTHING`,
     )
         .bind(
             chatId, userId, clientId, text, Date.now(),
             source.page, source.playlist, source.video, source.time, replyToId, topic,
+            userId, Date.now() - MINUTE, MESSAGES_PER_MINUTE,
         )
         .run()
 
     // read it back: this is the new message, or the first copy if this was a retry
     const row = await env.DB.prepare(
-        `${SELECT_MESSAGES} WHERE m.sender_id = ? AND m.client_id = ? AND m.chat_id = ?`,
+        `${SELECT_MESSAGES} WHERE m.sender_id = ? AND m.client_id = ?`,
     )
-        .bind(userId, clientId, chatId)
+        .bind(userId, clientId)
         .first<MessageRow>()
-    if (!row) return c.json({ error: 'This client ID was already used' }, 409)
+    if (!row) return c.json({ error: "You're sending too fast. Wait a minute and try again" }, 429)
+    if (row.chatId !== chatId) return c.json({ error: 'This client ID was already used' }, 409)
 
     const message = toMessage(row)
     waitUntil(deliver(message)) // continues after we answer, so sending feels fast

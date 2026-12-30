@@ -64,6 +64,10 @@ const TOPIC = 'watch:34-br-pr-blends-1'
 
 let dm: number // the chat of luan and mai
 
+// pretend that a minute passed: make every message one minute older
+const waitAMinute = () =>
+    (env as any).DB.prepare('UPDATE messages SET created_at = created_at - 60000').run()
+
 beforeAll(async () => {
     const pair = await generateKeyPair('RS256')
     key = pair.privateKey
@@ -163,8 +167,10 @@ describe('messages', () => {
     it('loads older and newer pages', async () => {
         const chat = (await call('id-john', '/dms', { username: 'mai' })).body.id
         const ids: number[] = []
-        for (let i = 0; i < 55; i++)
+        for (let i = 0; i < 55; i++) {
+            if (i % 25 === 0) await waitAMinute() // stay under the rate limit
             ids.push((await call('id-john', `/chats/${chat}/messages`, message(`Number ${i}`))).body.id)
+        }
 
         const get = async (query = '') => (await call('id-mai', `/chats/${chat}/messages${query}`)).body
         const idsOf = (page: any) => page.messages.map((m: any) => m.id)
@@ -230,5 +236,49 @@ describe('source, topic and replies', () => {
         const secret = (await call('id-luan', `/chats/${other}/messages`, message('Secret'))).body
         const res = await call('id-mai', `/chats/${dm}/messages`, message('Hi', { replyToId: secret.id }))
         expect(res.status).toBe(400)
+    })
+})
+
+describe('rate limits', () => {
+    it('allows 30 messages per minute, even when they arrive together', async () => {
+        await call('id-fast', '/me', { username: 'fast' })
+        const chat = (await call('id-fast', '/dms', { username: 'mai' })).body.id
+        const send = (data: object) => call('id-fast', `/chats/${chat}/messages`, data)
+
+        const all = Array.from({ length: 35 }, (_, i) => message(`Number ${i}`))
+        const answers = await Promise.all(all.map(send))
+        expect(answers.filter((a) => a.status === 201)).toHaveLength(30)
+        expect(answers.filter((a) => a.status === 429)).toHaveLength(5)
+
+        // a retry of a saved message still works, because it saves nothing new
+        const saved = answers.findIndex((a) => a.status === 201)
+        const retry = await send(all[saved])
+        expect(retry.status).toBe(201)
+        expect(retry.body.id).toBe(answers[saved].body.id)
+
+        // a minute later, sending works again
+        await waitAMinute()
+        expect((await send(message('Slow again'))).status).toBe(201)
+    })
+
+    it('limits only the person who sends too much', async () => {
+        const chat = (await call('id-fast', '/dms', { username: 'mai' })).body.id
+        await waitAMinute()
+        for (let i = 0; i < 30; i++) await call('id-fast', `/chats/${chat}/messages`, message('Hi'))
+        expect((await call('id-fast', `/chats/${chat}/messages`, message('Hi'))).status).toBe(429)
+        expect((await call('id-mai', `/chats/${chat}/messages`, message('Slow down'))).status).toBe(201)
+    })
+
+    it('allows 20 new chats per day, and old chats still open', async () => {
+        await call('id-busy', '/me', { username: 'busy' })
+        for (let i = 0; i < 21; i++) await call(`id-friend${i}`, '/me', { username: `friend${i}` })
+
+        for (let i = 0; i < 20; i++)
+            expect((await call('id-busy', '/dms', { username: `friend${i}` })).status).toBe(200)
+        expect((await call('id-busy', '/dms', { username: 'friend20' })).status).toBe(429)
+        expect((await call('id-busy', '/dms', { username: 'friend0' })).status).toBe(200)
+
+        // friend20 can still start the chat
+        expect((await call('id-friend20', '/dms', { username: 'busy' })).status).toBe(200)
     })
 })
