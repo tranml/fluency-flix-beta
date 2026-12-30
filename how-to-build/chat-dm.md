@@ -532,7 +532,7 @@ chat.get('/chats/:id/messages', async (c) => {
 })
 ```
 
-- **`isMember` is the most important line for privacy.** Chat IDs are simple numbers, so anyone can guess one. Without this check, a user could read other people's messages.
+- `isMember` **is the most important line for privacy.** Chat IDs are simple numbers, so anyone can guess one. Without this check, a user could read other people's messages.
 - We answer "Chat not found", not "You are not allowed". That way, a stranger doesn't learn that the chat exists.
 - Titles are not saved in the message. If you rename a lesson, old messages show the new name.
 
@@ -622,7 +622,7 @@ chat.post('/chats/:id/messages', async (c) => {
 export default chat
 ```
 
-**Why `clientId`?** Imagine you press Send, the server saves the message, and then your Wi-Fi drops before the answer arrives. The page thinks it failed, so you press Send again. Both tries carry the same `clientId`, so the message is saved once.
+**Why** `clientId`**?** Imagine you press Send, the server saves the message, and then your Wi-Fi drops before the answer arrives. The page thinks it failed, so you press Send again. Both tries carry the same `clientId`, so the message is saved once.
 
 ### 3e. Connect the routes to the app
 
@@ -665,6 +665,7 @@ bunx hono request /api/chat/me
 **Check:** no type errors, and the second command shows `"status": 401` with `Please log in`. That's correct: the route exists, and it's protected.
 
 ---
+
 ## Step 4: The page
 
 ### 4a. The HTML and CSS
@@ -2015,6 +2016,7 @@ onAuthStateChanged
 You built real-time chat. Commit!
 
 ---
+
 ## Step 8: Test the routes
 
 These tests check the rules that you can't easily see on the page, such as "a stranger can't read my chat".
@@ -2306,17 +2308,17 @@ bun run build
 
 Use a normal window and a private window, with two accounts.
 
-- [ ] A new account must choose a username before it can chat.
-- [ ] A username that's already taken shows an error.
-- [ ] A username that doesn't exist shows "Nobody has this username".
-- [ ] A message appears in the other window without a reload.
-- [ ] A reply shows the quoted message.
-- [ ] Clicking "From Chat" filters, and **Show all** shows everything.
-- [ ] Send `<b>hi</b>`. You see exactly those letters, not bold text.
-- [ ] Set one window to Offline, send from the other, and go back online. The message arrives.
-- [ ] Open the chat in two tabs of the same account. Both tabs show new messages.
-- [ ] Make the window narrow, like a phone. You see one column, and **← Chats** goes back.
-- [ ] Log out and open `/chat/`. You go to the sign-in form, and return to the chat after signing in.
+- [x] A new account must choose a username before it can chat.
+- [x] A username that's already taken shows an error.
+- [x] A username that doesn't exist shows "Nobody has this username".
+- [x] A message appears in the other window without a reload.
+- [x] A reply shows the quoted message.
+- [x] Clicking "From Chat" filters, and **Show all** shows everything.
+- [x] Send `<b>hi</b>`. You see exactly those letters, not bold text.
+- [x] Set one window to Offline, send from the other, and go back online. The message arrives.
+- [x] Open the chat in two tabs of the same account. Both tabs show new messages.
+- [x] Make the window narrow, like a phone. You see one column, and **← Chats** goes back.
+- [x] Log out and open `/chat/`. You go to the sign-in form, and return to the chat after signing in.
 
 ---
 

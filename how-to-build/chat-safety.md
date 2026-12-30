@@ -697,14 +697,14 @@ bun run build
 
 Start `bun run dev` and use two windows with two accounts, such as Luan and Mai.
 
-- [ ] Luan opens the chat with Mai and presses **Block**. The browser asks you to confirm.
-- [ ] The message box disappears, a note takes its place, and the button says **Unblock**.
-- [ ] Mai sends a message. She sees "You can't send messages to this person", and Luan gets nothing.
-- [ ] Mai's text is still in her box.
-- [ ] Luan reloads the page and opens the chat. It's still blocked.
+- [x] Luan opens the chat with Mai and presses **Block**. The browser asks you to confirm.
+- [x] The message box disappears, a note takes its place, and the button says **Unblock**.
+- [x] Mai sends a message. She sees "You can't send messages to this person", and Luan gets nothing.
+- [x] Mai's text is still in her box.
+- [x] Luan reloads the page and opens the chat. It's still blocked.
 - [ ] Luan opens a chat with someone else. The message box is there.
-- [ ] Luan presses **Unblock**. Mai sends again, and the message arrives without a reload.
-- [ ] Make the window narrow, like a phone. The Block button still fits.
+- [x] Luan presses **Unblock**. Mai sends again, and the message arrives without a reload.
+- [x] Make the window narrow, like a phone. The Block button still fits.
 
 ---
 
