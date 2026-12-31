@@ -132,7 +132,8 @@ export function createChatClient({ getSource, onMessage, onConnection }) {
     chats: () => api("/chats"),
     openDm: (username) => api("/dms", { username }),
     setBlocked: (chatId, blocked) => api(`/chats/${chatId}/block`, { blocked }),
-    markRead: (chatId, lastId) => api(`/chats/${chatId}/read`, { lastId }),
+        // topic: only if the page shows one topic and hides the others
+    markRead: (chatId, lastId, topic) => api(`/chats/${chatId}/read`, { lastId, topic }),
     pushKey: () => api("/push"),
     savePushDevice: (device) => api("/push", device),
 

@@ -1,0 +1,257 @@
+/* room at the end of the page, so the button never covers anything */
+body:not(.focus-mode) {
+    padding-bottom: 88px;
+}
+
+/* hidden things stay hidden, also on a page without its own rule for that */
+[id^="sc-"][hidden] {
+    display: none !important;
+}
+
+#sc-toggle,
+#sc-panel {
+    --sc-primary: #086bff;
+    --sc-bg: #0a1530;
+    --sc-raised: #102653;
+    --sc-border: #19376b;
+    --sc-text: #f4f7ff;
+    --sc-muted: #a8b6d3;
+    position: fixed;
+    right: 16px;
+    z-index: 10;
+    box-sizing: border-box;
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 16px;
+    color: var(--sc-text);
+    color-scheme: dark;
+}
+
+#sc-toggle {
+    bottom: 16px;
+    min-height: 48px;
+    margin: 0;
+    padding: 8px 18px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--sc-primary);
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
+}
+
+#sc-toggle b {
+    margin-left: 6px;
+    padding: 2px 8px;
+    border-radius: 12px;
+    background: #fff;
+    color: #0645c8;
+    font-size: 13px;
+}
+
+#sc-panel {
+    bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    width: 360px;
+    height: min(560px, 100dvh - 32px);
+    overflow: hidden;
+    border: 1px solid var(--sc-border);
+    border-radius: 16px;
+    background: var(--sc-bg);
+    box-shadow: 0 8px 32px rgb(0 0 0 / 40%);
+}
+
+#sc-panel button,
+#sc-panel textarea {
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--sc-border);
+    border-radius: 12px;
+    background: none;
+    color: inherit;
+    font: inherit;
+}
+
+#sc-panel button {
+    cursor: pointer;
+}
+
+#sc-panel button.sc-primary {
+    border-color: var(--sc-primary);
+    background: var(--sc-primary);
+    font-weight: 600;
+}
+
+#sc-panel button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+#sc-panel a {
+    color: #00d4ff;
+}
+
+#sc-toggle:focus-visible,
+#sc-panel :focus-visible {
+    outline: 2px solid #00d4ff;
+    outline-offset: 2px;
+}
+
+.sc-bar,
+#sc-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    border-bottom: 1px solid var(--sc-border);
+}
+
+.sc-bar h2,
+.sc-bar span {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 16px;
+}
+
+.sc-bar #sc-here,
+.sc-bar #sc-all {
+    flex: 1;
+    font-size: 14px;
+}
+
+.sc-bar button[aria-pressed="true"] {
+    border-color: var(--sc-primary) !important;
+    background: var(--sc-raised) !important;
+}
+
+#sc-status {
+    margin: 0;
+    padding: 8px 12px;
+    color: var(--sc-muted);
+}
+
+#sc-status:empty {
+    display: none;
+}
+
+#sc-chats,
+#sc-messages {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 8px;
+    overflow-y: auto;
+    list-style: none;
+}
+
+#sc-chats li {
+    margin: 0 0 4px;
+}
+
+#sc-chats button {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    text-align: left;
+}
+
+#sc-chats b {
+    padding: 0 8px;
+    border-radius: 12px;
+    background: var(--sc-primary);
+    font-size: 13px;
+    line-height: 24px;
+}
+
+#sc-open {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+#sc-messages li {
+    width: fit-content;
+    max-width: 85%;
+    box-sizing: border-box;
+    margin: 0 0 8px;
+    padding: 8px 12px;
+    border-radius: 16px;
+    background: var(--sc-raised);
+}
+
+#sc-messages li.sc-mine {
+    margin-left: auto;
+    background: #0645c8;
+}
+
+#sc-messages p {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    line-height: 1.5;
+}
+
+#sc-messages .sc-quote {
+    padding-left: 8px;
+    border-left: 3px solid #00d4ff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+}
+
+.sc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+    font-size: 13px;
+    color: #d5def2;
+}
+
+#sc-panel .sc-meta button {
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    text-decoration: underline;
+}
+
+#sc-panel .sc-meta a {
+    color: inherit;
+}
+
+#sc-form {
+    align-items: flex-end;
+    border: 0;
+    border-top: 1px solid var(--sc-border);
+}
+
+#sc-text {
+    flex: 1;
+    resize: none;
+}
+
+/* phones: the lower part of the screen, so the video stays visible */
+@media (max-width: 700px) {
+    #sc-panel {
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        height: 60dvh;
+        border-radius: 16px 16px 0 0;
+    }
+}
+
+/* in transcript focus on a phone, the speed buttons are at the bottom */
+@media (max-width: 800px) {
+    .focus-mode #sc-toggle {
+        bottom: 84px;
+    }
+}
