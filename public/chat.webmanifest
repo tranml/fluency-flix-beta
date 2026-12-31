@@ -1,0 +1,17 @@
+{
+    "id": "/chat/",
+    "name": "FluencyCamp.com",
+    "short_name": "Chat",
+    "start_url": "/chat/",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#030817",
+    "theme_color": "#030817",
+    "icons": [
+        {
+            "src": "/chat-icon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml"
+        }
+    ]
+}
