@@ -1,5 +1,6 @@
 import { auth } from "/firebase.js";
 import { turnOffPush } from "/chat/push-client.js";
+import { startSmallChat } from "/chat/small-chat.js";
 import {
   onAuthStateChanged,
   signOut,
@@ -17,6 +18,7 @@ let focusMode = read("focusMode") === "yes"; // is transcript focus on?
 const params = new URLSearchParams(location.search);
 const playlist = params.get("playlist");
 const slug = params.get("slug");
+let startAt = Number(params.get("t")) || null; // a link to a moment in the video, in seconds
 
 let videos = [];
 let currentItem = null;
@@ -206,6 +208,7 @@ async function selectVideo(item) {
 
   currentItem = item;
   $("#focus-title").text(item.title ?? item.slug);
+  smallChat.pageChanged();
 
   $video.off(".range .cues .resume");
   video.pause();
@@ -411,6 +414,15 @@ $video.on("play", () => {
 $video.on("loadedmetadata", () => {
   if (!checkResume) return;
   checkResume = false;
+
+  // the link wins over the saved position, but only for its own video
+  const linkTime = currentItem.slug === slug ? startAt : null;
+  startAt = null;
+  if (linkTime !== null && linkTime < video.duration) {
+    video.currentTime = linkTime;
+    scrollToLine(linkTime);
+    return;
+  }
 
   const saved = Number(read(positionKey()));
   if (saved < 10 || saved > video.duration - 15) return;
@@ -765,6 +777,25 @@ async function loadPlaylist() {
     console.error(error);
   }
 }
+
+// ---------- small chat ----------
+
+const smallChat = startSmallChat({
+  name: "This lesson",
+  getSource: () =>
+    currentItem && {
+      page: "watch",
+      playlist,
+      video: currentItem.slug,
+      time: video.currentTime >= 1 ? video.currentTime : null, // not started yet: no time
+    },
+  onTime(time) {
+    $video.off(".range"); // stop the clip they were practicing
+    video.currentTime = time;
+    play();
+    scrollToLine(time);
+  },
+});
 
 $("#log-out").on("click", async () => {
   await turnOffPush().catch(console.error); // no more chat notifications on this device

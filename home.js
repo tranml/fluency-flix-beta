@@ -1,5 +1,6 @@
 import { auth } from "/firebase.js";
 import { turnOffPush } from "/chat/push-client.js";
+import { startSmallChat } from "/chat/small-chat.js";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -109,6 +110,8 @@ $("#reset-password").on("click", async () => {
     $("#auth-form button").prop("disabled", false);
   }
 });
+
+startSmallChat({ name: "This page", getSource: () => ({ page: "home" }) });
 
 $("#log-out").on("click", async () => {
   await turnOffPush().catch(console.error); // no more chat notifications on this device

@@ -160,6 +160,7 @@ function messageRow(message) {
 
     if (message.source === "watch") {
         const lesson = new URLSearchParams({ playlist: message.playlist, slug: message.video });
+        if (message.time) lesson.set("t", message.time);
         $meta.append($("<a>", { href: `/watch/?${lesson}`, text: "Open lesson" }));
     }
 

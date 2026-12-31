@@ -1,7 +1,7 @@
 import { env, exports, waitUntil } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import type { AuthEnv } from './auth'
-import { findPlaylist, findVideo } from './library'
+import { findPlaylist, findVideo, playlists } from './library'
 import { notify, publicKey, saveDevice } from './push'
 
 const PAGE_SIZE = 50
@@ -219,6 +219,19 @@ const toMessage = (row: MessageRow) => ({
     topicTitle: topicTitle(row.topic),
 })
 
+// the page where people talk about this message; ?chat= opens the small chat there
+function pageUrl({ chatId, topic, playlist, video }: MessageRow) {
+    if (topic === 'home') return `/?chat=${chatId}`
+    if (topic.startsWith('watch:')) {
+        const slug = topic.slice('watch:'.length)
+        // a reply from the full chat has no playlist, so take one that has this lesson
+        const inPlaylist =
+            video === slug ? playlist : playlists.find((p) => findPlaylist(p.slug)?.videos.some((v) => v.slug === slug))?.slug
+        if (inPlaylist) return `/watch/?${new URLSearchParams({ playlist: inPlaylist, slug, chat: String(chatId) })}`
+    }
+    return `/chat/?open=${chatId}`
+}
+
 // ?before=ID gives older messages, ?after=ID gives newer ones, ?topic=... filters
 chat.get('/chats/:id/messages', async (c) => {
     const chatId = Number(c.req.param('id'))
@@ -259,6 +272,7 @@ chat.get('/chats/:id/messages', async (c) => {
 })
 
 // "I have read everything up to this message": { lastId: 105 }
+// with a filter on, the page also says which topic it shows: { lastId: 105, topic: "home" }
 chat.post('/chats/:id/read', async (c) => {
     const chatId = Number(c.req.param('id'))
     const userId = c.get('userId')
@@ -266,6 +280,20 @@ chat.post('/chats/:id/read', async (c) => {
 
     const body = await readBody(c.req.raw)
     if (!Number.isSafeInteger(body?.lastId)) return c.json({ error: 'Bad message ID' }, 400)
+
+    const topic = typeof body.topic === 'string' ? body.topic : null
+
+    // the first unread message that the filter hides, if there is one
+    const hidden =
+        topic &&
+        (await env.DB.prepare(
+            `SELECT MIN(m.id) AS id FROM messages AS m
+     JOIN members ON members.chat_id = m.chat_id AND members.user_id = ?
+     WHERE m.chat_id = ? AND m.id > members.last_read_id AND m.sender_id <> ? AND m.topic <> ?`,
+        )
+            .bind(userId, chatId, userId, topic)
+            .first<number | null>('id'))
+    const lastId = hidden ? Math.min(body.lastId, hidden - 1) : body.lastId
 
     // MAX: the bookmark only moves forward
     // the inner SELECT: never past the last message that really exists in this chat
@@ -275,7 +303,7 @@ chat.post('/chats/:id/read', async (c) => {
        (SELECT MAX(id) FROM messages WHERE chat_id = ? AND id <= ?), 0))
      WHERE chat_id = ? AND user_id = ?`,
     )
-        .bind(chatId, body.lastId, chatId, userId)
+        .bind(chatId, lastId, chatId, userId)
         .run()
     return c.json({ ok: true })
 })
@@ -373,7 +401,8 @@ chat.post('/chats/:id/messages', async (c) => {
 
     const message = toMessage(row)
     waitUntil(deliver(message)) // continues after we answer, so sending feels fast
-    waitUntil(notify(message).catch(console.error)) // waits 3 seconds, then sends notifications
+    // waits 3 seconds, then sends notifications
+    waitUntil(notify({ ...message, url: pageUrl(row) }).catch(console.error))
     return c.json(message, 201)
 })
 

@@ -10,6 +10,9 @@ export const timing = { wait: 3000 }
 
 type Device = { endpoint: string; p256dh: string; auth: string }
 
+// what the service worker gets
+type Push = { chatId: number; topic: string; url: string; title: string; body: string }
+
 /* ---------- the key ---------- */
 
 // PUSH_KEY is "x.y.d": x and y are public, d is private
@@ -67,7 +70,14 @@ export async function saveDevice(userId: string, body: any) {
 /* ---------- notifications ---------- */
 
 // tell the people in this chat about a new message, if they don't read it soon
-export async function notify(message: { id: number; chatId: number; senderId: string; sender: string }) {
+export async function notify(message: {
+    id: number
+    chatId: number
+    senderId: string
+    sender: string
+    topic: string
+    url: string // the page that a click opens
+}) {
     await new Promise((done) => setTimeout(done, timing.wait))
 
     // the devices of everyone whose bookmark is still before this message.
@@ -92,6 +102,8 @@ export async function notify(message: { id: number; chatId: number; senderId: st
         results.map((device) =>
             send(device, {
                 chatId: message.chatId,
+                topic: message.topic,
+                url: message.url,
                 title: `@${message.sender}`,
                 body: device.unread === 1 ? 'New message' : `${device.unread > 99 ? '99+' : device.unread} new messages`,
             }),
@@ -100,7 +112,7 @@ export async function notify(message: { id: number; chatId: number; senderId: st
     for (const result of sent) if (result.status === 'rejected') console.error('Push failed', result.reason)
 }
 
-async function send(device: Device, data: { chatId: number; title: string; body: string }) {
+async function send(device: Device, data: Push) {
     const response = await fetch(device.endpoint, {
         method: 'POST',
         redirect: 'manual', // never follow the push service to another address
