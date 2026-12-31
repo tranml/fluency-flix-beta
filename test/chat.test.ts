@@ -1,8 +1,9 @@
 import { env } from 'cloudflare:workers'
-import { exportJWK, generateKeyPair, SignJWT } from 'jose'
+import { base64url, exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose'
 import { Miniflare } from 'miniflare'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import app from '../src/index'
+import { timing } from '../src/push'
 import { delivered } from './cloudflare-workers'
 
 // the text of every migration file
@@ -392,5 +393,173 @@ describe('unread counts', () => {
     it('refuses strangers and bad data', async () => {
         expect((await read('id-john', 1)).status).toBe(404)
         expect((await read('id-sam', 'all')).status).toBe(400)
+    })
+})
+
+describe('push notifications', () => {
+    const url = (name: string) => `https://fcm.googleapis.com/fcm/send/${name}`
+    const text = (value: string) => new TextEncoder().encode(value)
+    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+    const oldFetch = globalThis.fetch
+    const oldWait = timing.wait
+
+    let chat: number
+    let browser: CryptoKeyPair
+    let keys: { p256dh: string; auth: string }
+    let answer = 201 // what the push service says
+    let pushes: { to: string; headers: Headers; body: Uint8Array<ArrayBuffer> }[] = []
+
+    const send = async (user: string) =>
+        (await call(user, `/chats/${chat}/messages`, message('Secret text'))).body.id as number
+    const register = (user: string, name: string) => call(user, '/push', { endpoint: url(name), keys })
+
+    // open a notification, the way a browser does it
+    async function open({ body }: { body: Uint8Array<ArrayBuffer> }) {
+        const derive = async (secret: BufferSource, salt: BufferSource, info: BufferSource, length: number) =>
+            crypto.subtle.deriveBits(
+                { name: 'HKDF', hash: 'SHA-256', salt, info },
+                await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']),
+                length * 8,
+            )
+        const salt = body.slice(0, 16)
+        const server = body.slice(21, 86)
+        const serverKey = await crypto.subtle.importKey('raw', server, { name: 'ECDH', namedCurve: 'P-256' }, false, [])
+        const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: serverKey } as any, browser.privateKey, 256)
+        const info = new Uint8Array([...text('WebPush: info\0'), ...base64url.decode(keys.p256dh), ...server])
+        const secret = await derive(shared, new Uint8Array(base64url.decode(keys.auth)), info, 32)
+        const aes = await crypto.subtle.importKey(
+            'raw', await derive(secret, salt, text('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['decrypt'],
+        )
+        const iv = await derive(secret, salt, text('Content-Encoding: nonce\0'), 12)
+        const opened = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, aes, body.slice(86))
+        return JSON.parse(new TextDecoder().decode(opened.slice(0, -1)))
+    }
+
+    beforeAll(async () => {
+        const pair = await generateKeyPair('ES256', { extractable: true })
+        const { x, y, d } = await exportJWK(pair.privateKey)
+            ; (env as any).PUSH_KEY = `${x}.${y}.${d}`
+
+        browser = (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])) as CryptoKeyPair
+        const raw = (await crypto.subtle.exportKey('raw', browser.publicKey)) as ArrayBuffer
+        keys = {
+            p256dh: base64url.encode(new Uint8Array(raw)),
+            auth: base64url.encode(crypto.getRandomValues(new Uint8Array(16))),
+        }
+
+        // catch the notifications; everything else works as before
+        vi.stubGlobal('fetch', async (to: any, init: any) => {
+            if (!String(to).startsWith(url(''))) return oldFetch(to, init)
+            pushes.push({ to: String(to), headers: new Headers(init.headers), body: init.body })
+            return new Response(null, { status: answer })
+        })
+        timing.wait = 100
+
+        for (const name of ['tom', 'uma']) await call(`id-${name}`, '/me', { username: name })
+        chat = (await call('id-tom', '/dms', { username: 'uma' })).body.id
+        await register('id-tom', 'tom-phone')
+        await register('id-uma', 'uma-phone')
+    })
+
+    beforeEach(async () => {
+        await wait(250) // let the notifications of the last test finish
+        await call('id-uma', `/chats/${chat}/read`, { lastId: 999_999_999 })
+        pushes = []
+        answer = 201
+    })
+
+    afterAll(async () => {
+        await wait(250)
+        timing.wait = oldWait
+        vi.stubGlobal('fetch', oldFetch)
+    })
+
+    it('tells the other person, but not the sender, and never shows the text', async () => {
+        await send('id-tom')
+        await wait(250)
+        expect(pushes.map((push) => push.to)).toEqual([url('uma-phone')])
+        expect(await open(pushes[0])).toEqual({ chatId: chat, title: '@tom', body: 'New message' })
+    })
+
+    it('is signed with our key', async () => {
+        const { key: publicKey } = (await call('id-uma', '/push')).body
+        await send('id-tom')
+        await wait(250)
+        const [, token, sentKey] = pushes[0].headers.get('Authorization')!.match(/^vapid t=(.+), k=(.+)$/)!
+        expect(sentKey).toBe(publicKey)
+
+        const raw = new Uint8Array(base64url.decode(publicKey))
+        const verifyKey = await crypto.subtle.importKey('raw', raw, { name: 'ECDSA', namedCurve: 'P-256' }, true, ['verify'])
+        const { payload } = await jwtVerify(token, verifyKey, { audience: 'https://fcm.googleapis.com' })
+        expect(payload.sub).toMatch(/^https:/)
+    })
+
+    it('sends one notification for several quick messages', async () => {
+        await send('id-tom')
+        await send('id-tom')
+        await send('id-tom')
+        await wait(300)
+        const last = await open(pushes.at(-1)!)
+        expect(last.body).toBe('3 new messages')
+        expect(pushes.length).toBe(1)
+    })
+
+    it('stays quiet if the person reads the message in time', async () => {
+        const id = await send('id-tom')
+        await call('id-uma', `/chats/${chat}/read`, { lastId: id })
+        await wait(250)
+        expect(pushes).toEqual([])
+    })
+
+    it('forgets a device that is gone', async () => {
+        await register('id-uma', 'uma-old-phone')
+        answer = 410
+        await send('id-tom')
+        await wait(250)
+        expect(pushes.length).toBe(2)
+        pushes = []
+        await send('id-tom')
+        await wait(250)
+        expect(pushes).toEqual([])
+        await register('id-uma', 'uma-phone')
+    })
+
+    it('a browser belongs to the last person who signed in', async () => {
+        await register('id-uma', 'shared')
+        await register('id-tom', 'shared')
+        await send('id-tom')
+        await wait(250)
+        expect(pushes.map((push) => push.to)).toEqual([url('uma-phone')])
+    })
+
+    it('keeps at most 10 devices for each person', async () => {
+        for (let i = 0; i < 12; i++) await register('id-uma', `many-${i}`)
+        await send('id-tom')
+        await wait(250)
+        expect(pushes.length).toBe(10)
+    })
+
+    it.each([
+        'http://fcm.googleapis.com/a',
+        'https://fcm.googleapis.com:8080/a',
+        'https://example.com/a',
+        'https://fcm.googleapis.com.example.com/a',
+        'https://example.com/fcm.googleapis.com',
+        'https://localhost/a',
+        'not a url',
+        5,
+    ])('refuses the address %j', async (endpoint) => {
+        expect((await call('id-uma', '/push', { endpoint, keys })).status).toBe(400)
+    })
+
+    it('accepts the push services of all big browsers', async () => {
+        for (const host of ['updates.push.services.mozilla.com', 'web.push.apple.com', 'wns2-par02p.notify.windows.com'])
+            expect((await call('id-tom', '/push', { endpoint: `https://${host}/a`, keys })).status).toBe(200)
+    })
+
+    it('refuses bad keys and people without a username', async () => {
+        const bad = { p256dh: 'abc', auth: 'abc' }
+        expect((await call('id-uma', '/push', { endpoint: url('x'), keys: bad })).status).toBe(400)
+        expect((await register('id-new', 'x')).status).toBe(403)
     })
 })

@@ -2,6 +2,7 @@ import { env, exports, waitUntil } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import type { AuthEnv } from './auth'
 import { findPlaylist, findVideo } from './library'
+import { notify, publicKey, saveDevice } from './push'
 
 const PAGE_SIZE = 50
 const MAX_LENGTH = 4000
@@ -372,7 +373,20 @@ chat.post('/chats/:id/messages', async (c) => {
 
     const message = toMessage(row)
     waitUntil(deliver(message)) // continues after we answer, so sending feels fast
+    waitUntil(notify(message).catch(console.error)) // waits 3 seconds, then sends notifications
     return c.json(message, 201)
+})
+
+// the browser needs our public key before it can turn notifications on
+chat.get('/push', (c) => c.json({ key: publicKey() }))
+
+// send my notifications to this browser too
+chat.post('/push', async (c) => {
+    const userId = c.get('userId')
+    if (!(await findUser(userId))) return c.json({ error: 'Choose a username first' }, 403)
+
+    const saved = await saveDevice(userId, await readBody(c.req.raw))
+    return saved ? c.json({ ok: true }) : c.json({ error: "This browser's notifications are not supported" }, 400)
 })
 
 // a ticket for opening the WebSocket: "<user ID>.<random part>"
