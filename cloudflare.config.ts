@@ -19,6 +19,8 @@ export default defineConfig(({ mode }) => ({
       // MY_KV: bindings.kv(),
       // online: the real database. On your computer: the local one, without an ID
       DB: bindings.d1(mode === "production" ? { id: ONLINE_DATABASE_ID } : {}),
+      // the key for push notifications. It's a secret, so its value is in .dev.vars, not here
+      PUSH_KEY: bindings.secret(),
       // MY_BUCKET: bindings.r2(),
       // MY_VAR: bindings.text('my-variable'),
     },

@@ -1,6 +1,14 @@
 import { auth } from "/firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { createChatClient, errorText } from "/chat/chat-client.js";
+import {
+    canPush,
+    closeNotification,
+    findDevice,
+    needsHomeScreen,
+    turnOffPush,
+    turnOnPush,
+} from "/chat/push-client.js";
 
 let me = null; // { id, username }
 let current = null; // the open chat: { id, title }
@@ -48,7 +56,9 @@ async function startChatting() {
     $("#chat-app").prop("hidden", false);
     $("#status").text(`You are @${me.username}`);
     client.connect();
+    checkPush().catch(console.error);
     await loadChats();
+    await openFromLink();
 }
 
 onAuthStateChanged(auth, async (user) => {
@@ -263,6 +273,7 @@ async function markRead() {
     if (lastId <= readUpTo || !isLooking()) return;
 
     readUpTo = lastId;
+    closeNotification(current.id).catch(console.error);
     try {
         await client.markRead(current.id, lastId);
         refreshChatsSoon();
@@ -291,6 +302,70 @@ document.addEventListener("visibilitychange", () => {
     if (document.hidden || !me?.username) return;
     markRead();
     refreshChatsSoon(); // maybe you read something on your phone meanwhile
+});
+
+/* ---------- notifications ---------- */
+
+let isPushOn = false;
+
+function showPushButton(isOn) {
+    isPushOn = isOn;
+    $("#push")
+        .prop("hidden", !canPush && !needsHomeScreen)
+        .text(isOn ? "🔕 Turn off notifications" : "🔔 Turn on notifications");
+}
+
+// runs each time the page opens
+async function checkPush() {
+    const device = await findDevice();
+    showPushButton(!!device);
+    // tell the server again: the address can change, or another person signed in here
+    if (device) await client.savePushDevice(device.toJSON());
+}
+
+$("#push").on("click", async () => {
+    if (needsHomeScreen)
+        return $("#status").text(
+            "On an iPhone or iPad: tap Share, then Add to Home Screen. Open Chat from there and press this button again.",
+        );
+
+    $("#push").prop("disabled", true);
+    try {
+        if (isPushOn) {
+            await turnOffPush();
+            showPushButton(false);
+            $("#status").text(`You are @${me.username}`);
+        } else {
+            const device = await turnOnPush(client.pushKey);
+            if (!device)
+                return $("#status").text("Notifications are blocked. Allow them for this site in your browser's settings.");
+            await client.savePushDevice(device.toJSON());
+            showPushButton(true);
+            $("#status").text("Notifications are on for this device.");
+        }
+    } catch (error) {
+        showError(error);
+    } finally {
+        $("#push").prop("disabled", false);
+    }
+});
+
+async function openChatById(id) {
+    const chat = (await client.chats()).find((chat) => chat.id === id);
+    if (chat) await openChat(chat);
+}
+
+// a click on a notification opened this page: /chat/?open=5
+async function openFromLink() {
+    const id = Number(new URLSearchParams(location.search).get("open"));
+    if (!id) return;
+    history.replaceState(null, "", "/chat/"); // so a reload doesn't open it again
+    await openChatById(id);
+}
+
+// a click on a notification while this page was already open
+navigator.serviceWorker?.addEventListener("message", ({ data }) => {
+    if (data.openChat && me?.username) openChatById(data.openChat).catch(showError);
 });
 
 /* ---------- blocking ---------- */

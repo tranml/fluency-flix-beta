@@ -1,4 +1,5 @@
 import { auth } from "/firebase.js";
+import { turnOffPush } from "/chat/push-client.js";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -109,7 +110,10 @@ $("#reset-password").on("click", async () => {
   }
 });
 
-$("#log-out").on("click", () => signOut(auth));
+$("#log-out").on("click", async () => {
+  await turnOffPush().catch(console.error); // no more chat notifications on this device
+  signOut(auth);
+});
 
 onAuthStateChanged(auth, (user) => {
   if (user && nextPage()) return location.replace(nextPage());
