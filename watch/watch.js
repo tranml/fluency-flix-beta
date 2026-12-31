@@ -1,5 +1,6 @@
 import { auth } from "/firebase.js";
 import { turnOffPush } from "/chat/push-client.js";
+import { startSmallChat } from "/chat/small-chat.js";
 import {
   onAuthStateChanged,
   signOut,
@@ -207,6 +208,7 @@ async function selectVideo(item) {
 
   currentItem = item;
   $("#focus-title").text(item.title ?? item.slug);
+  smallChat.pageChanged();
 
   $video.off(".range .cues .resume");
   video.pause();
@@ -775,6 +777,25 @@ async function loadPlaylist() {
     console.error(error);
   }
 }
+
+// ---------- small chat ----------
+
+const smallChat = startSmallChat({
+  name: "This lesson",
+  getSource: () =>
+    currentItem && {
+      page: "watch",
+      playlist,
+      video: currentItem.slug,
+      time: video.currentTime >= 1 ? video.currentTime : null, // not started yet: no time
+    },
+  onTime(time) {
+    $video.off(".range"); // stop the clip they were practicing
+    video.currentTime = time;
+    play();
+    scrollToLine(time);
+  },
+});
 
 $("#log-out").on("click", async () => {
   await turnOffPush().catch(console.error); // no more chat notifications on this device
