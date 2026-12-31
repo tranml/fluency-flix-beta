@@ -390,6 +390,26 @@ describe('unread counts', () => {
         expect(await unread('id-sam')).toBe(1)
     })
 
+    it('with a filter, stops before the first unread message that is hidden', async () => {
+        const sendFrom = async (page: object) =>
+            (await call('id-rita', `/chats/${chat}/messages`, message('Hi', { source: page }))).body.id as number
+        const readTopic = (lastId: number, topic: string) => call('id-sam', `/chats/${chat}/read`, { lastId, topic })
+        await read('id-sam', 999_999_999)
+
+        const first = await sendFrom(LESSON)
+        await readTopic(first, TOPIC)
+        expect(await unread('id-sam')).toBe(0) // nothing was hidden
+
+        await sendFrom(LESSON)
+        await sendFrom({ page: 'chat' }) // hidden
+        const last = await sendFrom(LESSON)
+        await readTopic(last, TOPIC)
+        expect(await unread('id-sam')).toBe(2) // the hidden one, and the one after it
+
+        await read('id-sam', last)
+        expect(await unread('id-sam')).toBe(0)
+    })
+
     it('refuses strangers and bad data', async () => {
         expect((await read('id-john', 1)).status).toBe(404)
         expect((await read('id-sam', 'all')).status).toBe(400)
@@ -478,7 +498,32 @@ describe('push notifications', () => {
         await send('id-tom')
         await wait(250)
         expect(pushes.map((push) => push.to)).toEqual([url('uma-phone')])
-        expect(await open(pushes[0])).toEqual({ chatId: chat, title: '@tom', body: 'New message' })
+        expect(await open(pushes[0])).toEqual({
+            chatId: chat, topic: 'chat', url: `/chat/?open=${chat}`, title: '@tom', body: 'New message',
+        })
+    })
+
+    it('opens the page that the message is about', async () => {
+        const sendFrom = async (user: string, more: object) =>
+            (await call(user, `/chats/${chat}/messages`, message('Hi', more))).body.id as number
+        const lesson = `/watch/?playlist=unit-34&slug=34-br-pr-blends-1&chat=${chat}`
+
+        await sendFrom('id-tom', { source: { page: 'home' } })
+        await wait(250)
+        expect((await open(pushes.at(-1)!)).url).toBe(`/?chat=${chat}`)
+
+        await sendFrom('id-tom', { source: LESSON })
+        await wait(250)
+        expect(await open(pushes.at(-1)!)).toMatchObject({ url: lesson, topic: TOPIC })
+
+        // uma asks about the lesson, and tom answers from the full chat
+        const question = await sendFrom('id-uma', { source: LESSON })
+        await sendFrom('id-tom', { replyToId: question })
+        await wait(250)
+        const answer = new URL((await open(pushes.at(-1)!)).url, 'https://test')
+        expect(answer.pathname).toBe('/watch/')
+        expect(answer.searchParams.get('slug')).toBe('34-br-pr-blends-1')
+        expect(answer.searchParams.get('playlist')).toBeTruthy()
     })
 
     it('is signed with our key', async () => {
