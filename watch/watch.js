@@ -17,6 +17,7 @@ let focusMode = read("focusMode") === "yes"; // is transcript focus on?
 const params = new URLSearchParams(location.search);
 const playlist = params.get("playlist");
 const slug = params.get("slug");
+let startAt = Number(params.get("t")) || null; // a link to a moment in the video, in seconds
 
 let videos = [];
 let currentItem = null;
@@ -411,6 +412,15 @@ $video.on("play", () => {
 $video.on("loadedmetadata", () => {
   if (!checkResume) return;
   checkResume = false;
+
+  // the link wins over the saved position, but only for its own video
+  const linkTime = currentItem.slug === slug ? startAt : null;
+  startAt = null;
+  if (linkTime !== null && linkTime < video.duration) {
+    video.currentTime = linkTime;
+    scrollToLine(linkTime);
+    return;
+  }
 
   const saved = Number(read(positionKey()));
   if (saved < 10 || saved > video.duration - 15) return;
