@@ -63,7 +63,8 @@ chat.get('/chats', async (c) => {
         `SELECT chats.id, users.username AS title, last.body AS lastText,
        (SELECT COUNT(*) FROM (
          SELECT 1 FROM messages
-         WHERE chat_id = chats.id AND id > mine.last_read_id AND sender_id <> mine.user_id
+          WHERE chat_id = chats.id AND id > mine.last_read_id AND sender_id <> mine.user_id
+           AND deleted_at IS NULL
          LIMIT 100
        )) AS unread
      FROM members AS mine
@@ -71,7 +72,7 @@ chat.get('/chats', async (c) => {
      JOIN members AS other ON other.chat_id = chats.id AND other.user_id <> mine.user_id
      JOIN users ON users.id = other.user_id
      LEFT JOIN messages AS last
-       ON last.id = (SELECT MAX(id) FROM messages WHERE chat_id = chats.id)
+        ON last.id = (SELECT MAX(id) FROM messages WHERE chat_id = chats.id AND deleted_at IS NULL)
      WHERE mine.user_id = ? AND chats.kind = 'dm'
      ORDER BY COALESCE(last.created_at, chats.created_at) DESC`,
     )
@@ -191,6 +192,8 @@ type MessageRow = {
     replyToId: number | null
     replyText: string | null
     replySender: string | null
+    editedAt: number | null
+    deletedAt: number | null
 }
 
 const SELECT_MESSAGES = `
@@ -198,7 +201,8 @@ const SELECT_MESSAGES = `
     m.body AS text, m.created_at AS createdAt, m.source,
     m.source_playlist AS playlist, m.source_video AS video, m.source_time AS time,
     m.topic, m.reply_to_id AS replyToId,
-    parent.body AS replyText, parent_user.username AS replySender
+      parent.body AS replyText, parent_user.username AS replySender,
+    m.edited_at AS editedAt, m.deleted_at AS deletedAt
   FROM messages AS m
   JOIN users ON users.id = m.sender_id
   LEFT JOIN messages AS parent ON parent.id = m.reply_to_id
@@ -289,7 +293,8 @@ chat.post('/chats/:id/read', async (c) => {
         (await env.DB.prepare(
             `SELECT MIN(m.id) AS id FROM messages AS m
      JOIN members ON members.chat_id = m.chat_id AND members.user_id = ?
-     WHERE m.chat_id = ? AND m.id > members.last_read_id AND m.sender_id <> ? AND m.topic <> ?`,
+        WHERE m.chat_id = ? AND m.id > members.last_read_id AND m.sender_id <> ? AND m.topic <> ?
+       AND m.deleted_at IS NULL`,
         )
             .bind(userId, chatId, userId, topic)
             .first<number | null>('id'))
@@ -367,7 +372,7 @@ chat.post('/chats/:id/messages', async (c) => {
     if (replyToId !== null) {
         const parent =
             typeof replyToId === 'number'
-                ? await env.DB.prepare('SELECT topic FROM messages WHERE id = ? AND chat_id = ?')
+                ? await env.DB.prepare('SELECT topic FROM messages WHERE id = ? AND chat_id = ? AND deleted_at IS NULL')
                     .bind(replyToId, chatId)
                     .first<{ topic: string }>()
                 : null
@@ -404,6 +409,87 @@ chat.post('/chats/:id/messages', async (c) => {
     // waits 3 seconds, then sends notifications
     waitUntil(notify({ ...message, url: pageUrl(row) }).catch(console.error))
     return c.json(message, 201)
+})
+
+// my own message, or null if it's not mine, not in this chat, or already deleted
+const findMine = (chatId: number, messageId: number, userId: string) =>
+    env.DB.prepare(
+        `SELECT source, source_video AS video, topic, reply_to_id AS replyToId FROM messages
+     WHERE id = ? AND chat_id = ? AND sender_id = ? AND deleted_at IS NULL`,
+    )
+        .bind(messageId, chatId, userId)
+        .first<{ source: string; video: string | null; topic: string; replyToId: number | null }>()
+
+// read a message after we changed it, and show the change to everyone in the chat
+async function sendChange(messageId: number) {
+    const row = await env.DB.prepare(`${SELECT_MESSAGES} WHERE m.id = ?`).bind(messageId).first<MessageRow>()
+    const message = toMessage(row!)
+    waitUntil(deliver(message))
+    return message
+}
+
+// change my message: { text: "new text", replyToId: 105 }; replyToId is null if it answers nothing
+chat.post('/chats/:id/messages/:messageId/edit', async (c) => {
+    const chatId = Number(c.req.param('id'))
+    const messageId = Number(c.req.param('messageId'))
+    const userId = c.get('userId')
+    if (!(await isMember(chatId, userId))) return c.json({ error: 'Chat not found' }, 404)
+
+    // without this, someone who is blocked could still write by editing an old message
+    const blocks = await findBlocks(chatId, userId)
+    if (blocks.byMe || blocks.byOther) return c.json({ error: "You can't edit messages in this chat now" }, 403)
+
+    const body = await readBody(c.req.raw)
+    const text = typeof body?.text === 'string' ? body.text.trim() : ''
+    if (!text) return c.json({ error: 'Write a message first' }, 400)
+    if (text.length > MAX_LENGTH) return c.json({ error: `Use at most ${MAX_LENGTH} characters` }, 400)
+
+    const mine = await findMine(chatId, messageId, userId)
+    if (!mine) return c.json({ error: "You can't edit this message" }, 404)
+
+    // another reply also means another topic, so the message moves to the right place
+    let topic = mine.topic
+    const replyToId = body.replyToId ?? null
+    if (replyToId === null) {
+        topic = mine.source === 'watch' ? `watch:${mine.video}` : mine.source // where it was written
+    } else if (replyToId !== mine.replyToId) {
+        // "id < ?": you can only answer something that was there before
+        const parent =
+            typeof replyToId === 'number'
+                ? await env.DB.prepare(
+                    'SELECT topic FROM messages WHERE id = ? AND id < ? AND chat_id = ? AND deleted_at IS NULL',
+                )
+                    .bind(replyToId, messageId, chatId)
+                    .first<{ topic: string }>()
+                : null
+        if (!parent) return c.json({ error: 'A message can only answer an older message' }, 400)
+        topic = parent.topic
+    }
+
+    // MAX: each version gets a higher number than the one before, also if two arrive together
+    await env.DB.prepare(
+        `UPDATE messages
+     SET body = ?, reply_to_id = ?, topic = ?, edited_at = MAX(?, COALESCE(edited_at, 0) + 1)
+     WHERE id = ? AND deleted_at IS NULL`,
+    )
+        .bind(text, replyToId, topic, Date.now(), messageId)
+        .run()
+    return c.json(await sendChange(messageId))
+})
+
+// delete my message, also if one of us blocked the other
+chat.post('/chats/:id/messages/:messageId/delete', async (c) => {
+    const chatId = Number(c.req.param('id'))
+    const messageId = Number(c.req.param('messageId'))
+    const userId = c.get('userId')
+    if (!(await isMember(chatId, userId))) return c.json({ error: 'Chat not found' }, 404)
+    if (!(await findMine(chatId, messageId, userId))) return c.json({ error: "You can't delete this message" }, 404)
+
+    // erase the text, but keep the row
+    await env.DB.prepare(`UPDATE messages SET body = '', deleted_at = ? WHERE id = ?`)
+        .bind(Date.now(), messageId)
+        .run()
+    return c.json(await sendChange(messageId))
 })
 
 // the browser needs our public key before it can turn notifications on

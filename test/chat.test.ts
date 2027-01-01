@@ -416,6 +416,136 @@ describe('unread counts', () => {
     })
 })
 
+describe('edit and delete', () => {
+    let chat: number
+    let question: number // from Kim, in a lesson
+
+    const send = async (user: string, text: string, more = {}) =>
+        (await call(user, `/chats/${chat}/messages`, message(text, more))).body.id as number
+    const edit = (user: string, id: number, data: unknown) =>
+        call(user, `/chats/${chat}/messages/${id}/edit`, data)
+    const remove = (user: string, id: number) => call(user, `/chats/${chat}/messages/${id}/delete`, {})
+    const load = async (query = '') => (await call('id-kim', `/chats/${chat}/messages${query}`)).body.messages
+    const listed = async () => (await call('id-kim', '/chats')).body[0]
+
+    beforeAll(async () => {
+        for (const name of ['kim', 'leo']) await call(`id-${name}`, '/me', { username: name })
+        chat = (await call('id-kim', '/dms', { username: 'leo' })).body.id
+        question = await send('id-kim', 'What does she say?', { source: LESSON })
+    })
+
+    it('changes the text for both people', async () => {
+        const id = await send('id-leo', 'Helo')
+        delivered.length = 0
+        const { status, body } = await edit('id-leo', id, { text: ' Hello ', replyToId: null })
+        expect(status).toBe(200)
+        expect(body).toMatchObject({ id, text: 'Hello', topic: 'chat', deletedAt: null })
+        expect(body.editedAt).toBeGreaterThan(0)
+        await vi.waitFor(() => {
+            const changes = delivered.filter((delivery) => delivery.message.editedAt)
+            expect(changes.map(({ to }) => to).sort()).toEqual(['id-kim', 'id-leo'])
+            expect(changes[0].message).toEqual(body)
+        })
+    })
+
+    it('each new version has a higher number', async () => {
+        const id = await send('id-leo', 'one')
+        const second = (await edit('id-leo', id, { text: 'two' })).body.editedAt
+        expect((await edit('id-leo', id, { text: 'three' })).body.editedAt).toBeGreaterThan(second)
+    })
+
+    it('fixes a forgotten reply, and can undo it', async () => {
+        const id = await send('id-leo', 'Break it')
+        const isInLesson = async () => (await load(`?topic=${TOPIC}`)).some((m: any) => m.id === id)
+        expect(await isInLesson()).toBe(false)
+
+        const fixed = await edit('id-leo', id, { text: 'Break it', replyToId: question })
+        expect(fixed.body).toMatchObject({ topic: TOPIC, source: 'chat', replyText: 'What does she say?' })
+        expect(await isInLesson()).toBe(true)
+
+        expect((await edit('id-leo', id, { text: 'Break it', replyToId: null })).body.topic).toBe('chat')
+        expect(await isInLesson()).toBe(false)
+    })
+
+    it('a message from a lesson goes back to its lesson', async () => {
+        const general = await send('id-leo', 'Hi')
+        const id = await send('id-kim', 'And this?', { source: LESSON, replyToId: general })
+        expect((await load()).at(-1).topic).toBe('chat')
+        expect((await edit('id-kim', id, { text: 'And this?', replyToId: null })).body.topic).toBe(TOPIC)
+    })
+
+    it('answers only older messages in the same chat', async () => {
+        const id = await send('id-leo', 'first')
+        const later = await send('id-kim', 'later')
+        const elsewhere = (await call('id-luan', `/chats/${dm}/messages`)).body.messages[0].id
+        for (const replyToId of [id, later, elsewhere, 999999, 'x'])
+            expect((await edit('id-leo', id, { text: 'first', replyToId })).status).toBe(400)
+    })
+
+    it('deletes the text for real, also in the answers', async () => {
+        const id = await send('id-leo', 'secret')
+        await send('id-kim', 'What?', { replyToId: id })
+        const { status, body } = await remove('id-leo', id)
+        expect(status).toBe(200)
+        expect(body.text).toBe('')
+        expect(body.deletedAt).toBeGreaterThan(0)
+        expect((await load()).at(-1)).toMatchObject({ replyToId: id, replyText: '' })
+        const saved = await (env as any).DB.prepare('SELECT body FROM messages WHERE id = ?').bind(id).first()
+        expect(saved.body).toBe('')
+    })
+
+    it('a deleted message can not change, or get new answers', async () => {
+        const id = await send('id-leo', 'oops')
+        await remove('id-leo', id)
+        expect((await edit('id-leo', id, { text: 'back' })).status).toBe(404)
+        expect((await remove('id-leo', id)).status).toBe(404)
+        expect((await call('id-kim', `/chats/${chat}/messages`, message('?', { replyToId: id }))).status).toBe(400)
+    })
+
+    it('but an answer to it can still be edited', async () => {
+        const id = await send('id-leo', 'gone soon')
+        const answer = await send('id-kim', 'anser', { replyToId: id })
+        await remove('id-leo', id)
+        const { status, body } = await edit('id-kim', answer, { text: 'answer', replyToId: id })
+        expect(status).toBe(200)
+        expect(body).toMatchObject({ text: 'answer', replyToId: id })
+    })
+
+    it('a deleted message is not unread, and not the last one in the list', async () => {
+        const last = await send('id-leo', 'stays')
+        await call('id-kim', `/chats/${chat}/read`, { lastId: last })
+        const id = await send('id-leo', 'goes')
+        expect(await listed()).toMatchObject({ unread: 1, lastText: 'goes' })
+        await remove('id-leo', id)
+        expect(await listed()).toMatchObject({ unread: 0, lastText: 'stays' })
+    })
+
+    it('only the writer can do it', async () => {
+        const id = await send('id-leo', 'mine')
+        for (const user of ['id-kim', 'id-luan']) {
+            expect((await edit(user, id, { text: 'hacked' })).status).toBe(404)
+            expect((await remove(user, id)).status).toBe(404)
+        }
+        // not through another chat either
+        expect((await call('id-leo', `/chats/${dm}/messages/${id}/edit`, { text: 'x' })).status).toBe(404)
+        expect((await load()).at(-1).text).toBe('mine')
+    })
+
+    it('refuses empty and very long texts', async () => {
+        const id = await send('id-leo', 'fine')
+        for (const text of ['  ', 'a'.repeat(4001), 5, undefined])
+            expect((await edit('id-leo', id, { text })).status).toBe(400)
+    })
+
+    it('after a block you can delete, but not edit', async () => {
+        const id = await send('id-leo', 'hello?')
+        await call('id-kim', `/chats/${chat}/block`, { blocked: true })
+        expect((await edit('id-leo', id, { text: 'answer me' })).status).toBe(403)
+        expect((await remove('id-leo', id)).status).toBe(200)
+        await call('id-kim', `/chats/${chat}/block`, { blocked: false })
+    })
+})
+
 describe('push notifications', () => {
     const url = (name: string) => `https://fcm.googleapis.com/fcm/send/${name}`
     const text = (value: string) => new TextEncoder().encode(value)
@@ -552,6 +682,18 @@ describe('push notifications', () => {
     it('stays quiet if the person reads the message in time', async () => {
         const id = await send('id-tom')
         await call('id-uma', `/chats/${chat}/read`, { lastId: id })
+        await wait(250)
+        expect(pushes).toEqual([])
+    })
+
+    it('stays quiet if the message is deleted in time', async () => {
+        const last = await send('id-tom')
+        await call('id-uma', `/chats/${chat}/read`, { lastId: last })
+        await wait(250)
+        pushes = []
+
+        const id = await send('id-tom')
+        await call('id-tom', `/chats/${chat}/messages/${id}/delete`, {})
         await wait(250)
         expect(pushes).toEqual([])
     })
