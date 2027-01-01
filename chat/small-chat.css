@@ -207,6 +207,13 @@ body:not(.focus-mode) {
     font-size: 14px;
 }
 
+#sc-messages li.sc-deleted {
+    border: 1px solid var(--sc-border);
+    background: none;
+    color: var(--sc-muted);
+    font-style: italic;
+}
+
 .sc-meta {
     display: flex;
     flex-wrap: wrap;

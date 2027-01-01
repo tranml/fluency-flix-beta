@@ -2,7 +2,7 @@
 // The page needs jQuery and small-chat.css.
 import { auth } from "/firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { createChatClient, errorText } from "/chat/chat-client.js";
+import { createChatClient, errorText, guessReply, version } from "/chat/chat-client.js";
 import { closeNotification } from "/chat/push-client.js";
 
 const HTML = `
@@ -22,9 +22,13 @@ const HTML = `
             <button type="button" id="sc-all"></button>
         </div>
         <ol id="sc-messages" role="log" aria-label="Messages"></ol>
+         <div class="sc-bar" id="sc-edit" hidden>
+            <span>Edit your message</span>
+            <button type="button">Cancel</button>
+        </div>
         <div class="sc-bar" id="sc-reply" hidden>
             <span></span>
-            <button type="button">Cancel</button>
+            <button type="button">Not a reply</button>
         </div>
         <form id="sc-form">
             <textarea id="sc-text" rows="1" maxlength="4000" placeholder="Write a message..." aria-label="Message"></textarea>
@@ -47,6 +51,10 @@ export function startSmallChat({ name, getSource, onTime }) {
     let current = null; // the open chat: { id, title }
     let showAll = false; // false: only messages about this page
     let replyTo = null; // the message we are answering
+    let editing = null; // my message that we are changing
+    let draft = ""; // what was in the box before we started to edit
+    let isWriting = false; // did we already guess the reply for the text in the box?
+    let hasMore = false; // are there older messages that we don't show?
     let unsent = null; // the last message that we tried to send
     let readUpTo = 0; // the last message that we told the server about
     let loadNumber = 0; // ignores slow answers for something the user already left
@@ -67,9 +75,9 @@ export function startSmallChat({ name, getSource, onTime }) {
     const client = createChatClient({
         getSource,
         async onMessage(message) {
-            if (message.chatId === current?.id && (showAll || message.topic === pageTopic())) {
+            if (message.chatId === current?.id) {
                 const wasAtEnd = isAtEnd();
-                addMessage(message);
+                updateMessage(message);
                 if (wasAtEnd) scrollToEnd(); // don't move someone who is reading old messages
                 await markRead(); // first this, then the list, so no number flashes
             }
@@ -193,6 +201,7 @@ export function startSmallChat({ name, getSource, onTime }) {
     }
 
     $("#sc-back").on("click", () => {
+        stopEdit();
         current = null;
         loadNumber++;
         showChats();
@@ -201,6 +210,7 @@ export function startSmallChat({ name, getSource, onTime }) {
     /* ---------- the conversation ---------- */
 
     function openChat(chat, all = false) {
+        stopEdit();
         if (current?.id !== chat.id) $("#sc-text").val(""); // don't send a draft to the wrong person
         current = chat;
         showTopic(all);
@@ -217,7 +227,10 @@ export function startSmallChat({ name, getSource, onTime }) {
     function showTopic(all) {
         showAll = all;
         readUpTo = 0;
+        hasMore = false;
+        stopEdit();
         setReply(null);
+        isWriting = false;
         $("#sc-messages").empty();
         showChats();
         loadMessages();
@@ -235,6 +248,8 @@ export function startSmallChat({ name, getSource, onTime }) {
             if (thisLoad !== loadNumber) return;
             const wasAtEnd = isAtEnd();
             page.messages.forEach(addMessage);
+            hasMore = page.hasMore;
+            if (page.blocked) stopEdit();
             $("#sc-form").prop("hidden", page.blocked);
             if (page.blocked) showStatus("You blocked this person. You can change that in the full chat.");
             else showStatus(page.messages.length ? "" : "No messages here yet. Write the first one!");
@@ -259,23 +274,55 @@ export function startSmallChat({ name, getSource, onTime }) {
         return $("<a>", { href: `/watch/?${lesson}`, text: message.sourceTitle });
     }
 
+    // a message is never empty, so an empty text means that it was deleted
+    const quoteText = (message) => `@${message.replySender}: ${message.replyText || "Message deleted"}`;
+
     function messageRow(message) {
-        const $row = $("<li>", { "data-id": message.id }).toggleClass("sc-mine", message.senderId === me.id);
-        if (message.replyToId)
-            $row.append($("<p>", { class: "sc-quote", text: `@${message.replySender}: ${message.replyText}` }));
-        return $row.append(
-            $("<p>", { text: message.text }),
-            $("<div>", { class: "sc-meta" }).append(
-                placeOf(message),
-                $("<button>", { type: "button", text: "Reply" }).on("click", () => setReply(message)),
-            ),
+        const isMine = message.senderId === me.id;
+        const $row = $("<li>", { "data-id": message.id }).data("message", message).toggleClass("sc-mine", isMine);
+        if (message.deletedAt) return $row.addClass("sc-deleted").append($("<p>", { text: "Message deleted" }));
+
+        if (message.replyToId) $row.append($("<p>", { class: "sc-quote", text: quoteText(message) }));
+        const $meta = $("<div>", { class: "sc-meta" }).append(
+            placeOf(message),
+            $("<button>", { type: "button", text: "Reply" }).on("click", () => setReply(message)),
         );
+        if (isMine)
+            $meta.append(
+                $("<button>", { type: "button", text: "Edit" }).on("click", () => startEdit(message)),
+                $("<button>", { type: "button", text: "Delete" }).on("click", () => deleteMessage(message)),
+            );
+        if (message.editedAt) $meta.append($("<span>", { text: "edited" }));
+        return $row.append($("<p>", { text: message.text }), $meta);
     }
 
-    // put a message in its place; does nothing if it's already there
+    // a message arrived: a new one, or a new version of an old one
+    function updateMessage(message) {
+        if (message.deletedAt) {
+            if (editing?.id === message.id) stopEdit();
+            else if (replyTo?.id === message.id && !editing) setReply(null);
+        }
+
+        // answers show a piece of the question, so change that too
+        const rows = $("#sc-messages").children().toArray();
+        for (const row of rows) {
+            const answer = $(row).data("message");
+            if (answer.replyToId !== message.id) continue;
+            answer.replyText = message.text;
+            $(row).find(".sc-quote").text(quoteText(answer));
+        }
+
+        const isTooOld = hasMore && message.id < Number(rows[0]?.dataset.id);
+        if (!isTooOld) addMessage(message);
+    }
+
+    // put a message in its place, or replace an older version of it
     function addMessage(message) {
         const rows = $("#sc-messages").children().toArray();
-        if (rows.some((row) => Number(row.dataset.id) === message.id)) return;
+        const old = rows.find((row) => Number(row.dataset.id) === message.id);
+        if (old && version(message) <= version($(old).data("message"))) return;
+        if (!showAll && message.topic !== pageTopic()) return old?.remove(); // not about this page
+        if (old) return $(old).replaceWith(messageRow(message));
         const next = rows.find((row) => Number(row.dataset.id) > message.id);
         if (next) messageRow(message).insertBefore(next);
         else $("#sc-messages").append(messageRow(message));
@@ -314,20 +361,89 @@ export function startSmallChat({ name, getSource, onTime }) {
     /* ---------- sending ---------- */
 
     function setReply(message) {
+        const wasAtEnd = isAtEnd();
         replyTo = message;
         $("#sc-reply").prop("hidden", !message);
-        if (!message) return;
-        $("#sc-reply span").text(`Reply to @${message.sender}: ${message.text}`);
+        if (message) {
+            $("#sc-reply span").text(`Reply to @${message.sender}: ${message.text || "Message deleted"}`);
+            $("#sc-text").trigger("focus");
+        }
+        if (wasAtEnd) scrollToEnd(); // the bar takes some space
+    }
+
+    $("#sc-reply button").on("click", () => {
+        setReply(null);
+        $("#sc-text").trigger("focus");
+    });
+
+    // the first letter of a new message: is it an answer to something from another page?
+    $("#sc-text").on("input", () => {
+        if (!$("#sc-text").val()) return (isWriting = false);
+        if (isWriting) return;
+        isWriting = true; // guess only once, so "Not a reply" stays that way
+        if (replyTo || editing) return;
+        const messages = $("#sc-messages").children().toArray().map((row) => $(row).data("message"));
+        const question = guessReply(messages, me.id, pageTopic());
+        if (question) setReply(question);
+    });
+
+    function startEdit(message) {
+        if ($("#sc-form").prop("hidden")) return; // you blocked this person
+        if (!editing) draft = $("#sc-text").val(); // keep what they were writing
+        editing = message;
+        $("#sc-edit").prop("hidden", false);
+        $("#sc-form button").text("Save");
+        $("#sc-text").val(message.text);
+        // show what it answers now, in the same bar as always
+        setReply(
+            message.replyToId ? { id: message.replyToId, sender: message.replySender, text: message.replyText } : null,
+        );
         $("#sc-text").trigger("focus");
     }
 
-    $("#sc-reply button").on("click", () => setReply(null));
+    function stopEdit() {
+        if (!editing) return;
+        editing = null;
+        isWriting = false;
+        $("#sc-edit").prop("hidden", true);
+        $("#sc-form button").text("Send");
+        $("#sc-text").val(draft);
+        setReply(null);
+    }
+
+    $("#sc-edit button").on("click", stopEdit);
+
+    async function saveEdit(text) {
+        const { id, chatId } = editing;
+        const $send = $("#sc-form button").prop("disabled", true);
+        try {
+            const message = await client.edit(chatId, id, { text, replyToId: replyTo?.id ?? null });
+            showStatus("");
+            if (editing?.id === id) stopEdit();
+            if (current?.id === chatId) updateMessage(message);
+        } catch (error) {
+            showError(error); // the text stays in the box, so the user can try again
+        } finally {
+            $send.prop("disabled", false);
+        }
+    }
+
+    async function deleteMessage(message) {
+        if (!confirm("Delete this message for both of you?")) return;
+        try {
+            const deleted = await client.remove(message.chatId, message.id);
+            if (current?.id === message.chatId) updateMessage(deleted);
+        } catch (error) {
+            showError(error);
+        }
+    }
 
     $("#sc-form").on("submit", async (event) => {
         event.preventDefault();
         const $send = $("#sc-form button");
         const text = $("#sc-text").val().trim();
         if (!text || $send.prop("disabled")) return;
+        if (editing) return saveEdit(text);
 
         const chat = current;
         const replyToId = replyTo?.id ?? null;
@@ -341,9 +457,13 @@ export function startSmallChat({ name, getSource, onTime }) {
             const message = await client.send(chat.id, unsent);
             unsent = null;
             if (current?.id !== chat.id) return; // the user opened another chat meanwhile
-            if ($("#sc-text").val().trim() === text) $("#sc-text").val("");
-            if (replyTo?.id === replyToId) setReply(null);
-            if (showAll || message.topic === pageTopic()) addMessage(message);
+            if (editing) draft = ""; // they pressed Edit while this was sending
+            else {
+                if ($("#sc-text").val().trim() === text) $("#sc-text").val("");
+                if ((replyTo?.id ?? null) === replyToId) setReply(null);
+                isWriting = false;
+            }
+            addMessage(message);
             scrollToEnd();
         } catch (error) {
             showError(error); // the text stays in the box, so the user can try again
