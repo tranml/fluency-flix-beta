@@ -305,6 +305,18 @@
             font-size: 14px;
         }
 
+        .message.deleted {
+            border: 1px solid var(--ffcom-border);
+            background: none;
+            color: var(--ffcom-text-muted);
+            font-style: italic;
+        }
+
+        /* on a phone, show the whole hint */
+        #edit-bar span {
+            white-space: normal;
+        }
+
         .meta {
             display: flex;
             flex-wrap: wrap;
@@ -375,7 +387,7 @@
         <input id="username" placeholder="luan" maxlength="21" autocomplete="off" autocapitalize="none"
             spellcheck="false" required />
         <p>Good to know: your messages are saved, and the owner of this site is able to read them. Each message also
-            shows the page you sent it from. To have your messages deleted, ask the person who invited you.</p>
+            shows the page you sent it from. You can edit and delete your own messages.</p>
         <button class="primary">Start chatting</button>
     </form>
 
@@ -409,9 +421,14 @@
                     <ol id="messages" role="log" aria-label="Messages"></ol>
                 </div>
 
+                <div class="bar" id="edit-bar" hidden>
+                    <span>Edit your message. Forgot to reply? Press Reply on the question.</span>
+                    <button type="button" id="cancel-edit">Cancel</button>
+                </div>
+
                 <div class="bar" id="reply-bar" hidden>
                     <span id="reply-text"></span>
-                    <button type="button" id="cancel-reply">Cancel</button>
+                    <button type="button" id="cancel-reply">Not a reply</button>
                 </div>
 
                 <p id="blocked-note" hidden>You blocked this person. You can't write to each other.</p>
