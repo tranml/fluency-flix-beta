@@ -15,6 +15,19 @@ async function api(path, data) {
 export const errorText = (error) =>
   error.responseJSON?.error ?? "Something went wrong. Please try again.";
 
+// the higher number is the newer copy of a message; deleted always wins
+export const version = (message) => (message.deletedAt ? Infinity : (message.editedAt ?? 0));
+
+// The user starts to write. Are they answering something about another page?
+// messages: what is on the screen, oldest first
+// here: the topic that a message gets without a reply
+export function guessReply(messages, myId, here) {
+  const visible = messages.filter((message) => !message.deletedAt);
+  const topic = visible.at(-1)?.topic; // what the conversation is about now
+  if (!topic || topic === here || topic === "chat") return null;
+  return visible.findLast((message) => message.topic === topic && message.senderId !== myId) ?? null;
+}
+
 // getSource says where the user is now, for example { page: "chat" }
 // onMessage(message) runs for each new message; the same one can come twice
 // onConnection(isOnline) runs when the live connection opens or closes
@@ -102,6 +115,10 @@ export function createChatClient({ getSource, onMessage, onConnection }) {
           onMessage(message);
         }
       } while (page.hasMore);
+
+      // maybe someone edited or deleted something meanwhile, so look at the newest page again
+      const newest = await api(`/chats/${chat.chatId}/messages`);
+      if (chat === watched) newest.messages.forEach((message) => onMessage(message));
     } catch (error) {
       console.warn("Chat could not catch up", error);
       reconnect(); // connecting again also tries this again
@@ -132,8 +149,10 @@ export function createChatClient({ getSource, onMessage, onConnection }) {
     chats: () => api("/chats"),
     openDm: (username) => api("/dms", { username }),
     setBlocked: (chatId, blocked) => api(`/chats/${chatId}/block`, { blocked }),
-        // topic: only if the page shows one topic and hides the others
+    // topic: only if the page shows one topic and hides the others
     markRead: (chatId, lastId, topic) => api(`/chats/${chatId}/read`, { lastId, topic }),
+    edit: (chatId, id, { text, replyToId }) => api(`/chats/${chatId}/messages/${id}/edit`, { text, replyToId }),
+    remove: (chatId, id) => api(`/chats/${chatId}/messages/${id}/delete`, {}),
     pushKey: () => api("/push"),
     savePushDevice: (device) => api("/push", device),
 

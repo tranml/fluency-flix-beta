@@ -1,6 +1,6 @@
 import { auth } from "/firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { createChatClient, errorText } from "/chat/chat-client.js";
+import { createChatClient, errorText, guessReply, version } from "/chat/chat-client.js";
 import {
     canPush,
     closeNotification,
@@ -14,6 +14,9 @@ let me = null; // { id, username }
 let current = null; // the open chat: { id, title }
 let topic = null; // the filter, or null to show everything
 let replyTo = null; // the message we are answering
+let editing = null; // my message that we are changing
+let draft = ""; // what was in the box before we started to edit
+let isWriting = false; // did we already guess the reply for the text in the box?
 let unsent = null; // the last message that we tried to send
 let loadNumber = 0; // ignores slow answers for a chat the user already left
 
@@ -24,10 +27,9 @@ const client = createChatClient({
     getSource: () => ({ page: "chat" }),
 
     onMessage(message) {
-        const isVisible = message.chatId === current?.id && (!topic || message.topic === topic.id);
-        if (isVisible) {
+        if (message.chatId === current?.id) {
             const wasAtEnd = isAtEnd();
-            addMessage(message);
+            updateMessage(message);
             if (wasAtEnd) scrollToEnd(); // don't move someone who is reading old messages
             markRead();
         }
@@ -166,31 +168,137 @@ function messageRow(message) {
 
     $meta.append(
         $("<button>", { type: "button", text: "Reply" }).on("click", () => setReply(message)),
-        $("<span>", { text: formatDate(message.createdAt) }),
     );
+    if (message.senderId === me.id)
+        $meta.append(
+            $("<button>", { type: "button", text: "Edit" }).on("click", () => startEdit(message)),
+            $("<button>", { type: "button", text: "Delete" }).on("click", () => deleteMessage(message)),
+        );
+    $meta.append($("<span>", { text: formatDate(message.createdAt) + (message.editedAt ? ", edited" : "") }));
 
-    const $row = $("<li>", { class: "message", "data-id": message.id });
+    const $row = $("<li>", { class: "message", "data-id": message.id }).data("message", message);
     $row.toggleClass("mine", message.senderId === me.id);
-    if (message.replyToId)
-        $row.append($("<p>", { class: "quote", text: `@${message.replySender}: ${message.replyText}` }));
+    if (message.deletedAt) return $row.addClass("deleted").append($("<p>", { text: "Message deleted" }));
+    if (message.replyToId) $row.append($("<p>", { class: "quote", text: quoteText(message) }));
+
     return $row.append($("<p>", { text: message.text }), $meta);
 }
 
+// a message is never empty, so an empty text means that it was deleted
+const quoteText = (message) => `@${message.replySender}: ${message.replyText || "Message deleted"}`;
+
 function setReply(message) {
+    const wasAtEnd = isAtEnd();
     replyTo = message;
     $("#reply-bar").prop("hidden", !message);
-    if (!message) return;
-    $("#reply-text").text(`Reply to @${message.sender}: ${message.text}`);
+    if (message) {
+        $("#reply-text").text(`Reply to @${message.sender}: ${message.text || "Message deleted"}`);
+        $("#text").trigger("focus");
+    }
+    if (wasAtEnd) scrollToEnd(); // the bar takes some space
+}
+
+$("#cancel-reply").on("click", () => {
+    setReply(null);
+    $("#text").trigger("focus");
+});
+
+// the first letter of a new message: is it an answer to something from a lesson?
+$("#text").on("input", () => {
+    if (!$("#text").val()) return (isWriting = false);
+    if (isWriting) return;
+    isWriting = true; // guess only once, so "Not a reply" stays that way
+    if (replyTo || editing) return;
+    const messages = $("#messages").children().toArray().map((row) => $(row).data("message"));
+    const question = guessReply(messages, me.id, "chat");
+    if (question) setReply(question);
+});
+
+/* ---------- edit and delete ---------- */
+
+function startEdit(message) {
+    if (isBlocked) return $("#status").text("Unblock this person before you edit a message.");
+    if (!editing) draft = $("#text").val(); // keep what they were writing
+    editing = message;
+    $("#edit-bar").prop("hidden", false);
+    $("#send").text("Save");
+    $("#text").val(message.text);
+    // show what it answers now, in the same bar as always
+    setReply(
+        message.replyToId ? { id: message.replyToId, sender: message.replySender, text: message.replyText } : null,
+    );
     $("#text").trigger("focus");
 }
 
-$("#cancel-reply").on("click", () => setReply(null));
+function stopEdit() {
+    if (!editing) return;
+    editing = null;
+    isWriting = false;
+    $("#edit-bar").prop("hidden", true);
+    $("#send").text("Send");
+    $("#text").val(draft);
+    setReply(null);
+}
+
+$("#cancel-edit").on("click", stopEdit);
+
+async function saveEdit(text) {
+    const { id, chatId } = editing;
+    $("#send").prop("disabled", true);
+    try {
+        const message = await client.edit(chatId, id, { text, replyToId: replyTo?.id ?? null });
+        $("#status").text(`You are @${me.username}`);
+        if (editing?.id === id) stopEdit();
+        if (current.id === chatId) updateMessage(message);
+        refreshChatsSoon();
+    } catch (error) {
+        showError(error); // the text stays in the box, so the user can try again
+    } finally {
+        $("#send").prop("disabled", false);
+    }
+}
+
+async function deleteMessage(message) {
+    if (!confirm("Delete this message for both of you?")) return;
+    try {
+        const deleted = await client.remove(message.chatId, message.id);
+        if (current.id === message.chatId) updateMessage(deleted);
+        refreshChatsSoon();
+    } catch (error) {
+        showError(error);
+    }
+}
+
 $("#show-all").on("click", () => openChat(current));
 
-// put a message in its place; does nothing if it's already on the page
+// a message arrived: a new one, or a new version of an old one
+function updateMessage(message) {
+    if (message.deletedAt) {
+        if (editing?.id === message.id) stopEdit();
+        else if (replyTo?.id === message.id && !editing) setReply(null);
+    }
+
+    // answers show a piece of the question, so change that too
+    for (const row of $("#messages").children().toArray()) {
+        const answer = $(row).data("message");
+        if (answer.replyToId !== message.id) continue;
+        answer.replyText = message.text;
+        $(row).find(".quote").text(quoteText(answer));
+    }
+
+    // too old for this page? then "Load older messages" will bring it
+    const first = $("#messages").children().first().data("message");
+    const isTooOld = !$("#older").prop("hidden") && message.id < first?.id;
+    if (!isTooOld) addMessage(message);
+}
+
+// put a message in its place, or replace an older version of it
 function addMessage(message) {
     const rows = $("#messages").children().toArray();
-    if (rows.some((row) => Number(row.dataset.id) === message.id)) return;
+    const old = rows.find((row) => Number(row.dataset.id) === message.id);
+    if (old && version(message) <= version($(old).data("message"))) return;
+    if (topic && message.topic !== topic.id) return old?.remove(); // not part of this filter
+    if (old) return $(old).replaceWith(messageRow(message));
 
     const next = rows.find((row) => Number(row.dataset.id) > message.id);
     if (next) messageRow(message).insertBefore(next);
@@ -206,7 +314,9 @@ async function openChat(chat, newTopic = null) {
     const thisLoad = ++loadNumber;
     readUpTo = 0;
     topic = newTopic;
+    stopEdit();
     setReply(null);
+    isWriting = false;
     $("#filter-bar").prop("hidden", !topic);
     $("#filter-text").text(topic ? `Only messages about: ${topic.title}` : "");
     if (current?.id !== chat.id) $("#text").val(""); // don't send a draft to the wrong person
@@ -376,6 +486,7 @@ let isBlocked = false; // did I block the person in the open chat?
 // show the message box, or the note that says why it's gone
 function showBlocked(blocked) {
     isBlocked = blocked;
+    if (blocked) stopEdit();
     $("#block").text(blocked ? "Unblock" : "Block");
     $("#blocked-note").prop("hidden", !blocked);
     $("#send-form").prop("hidden", blocked);
@@ -404,6 +515,7 @@ $("#send-form").on("submit", async (event) => {
     event.preventDefault();
     const text = $("#text").val().trim();
     if (!text || $("#send").prop("disabled")) return;
+    if (editing) return saveEdit(text);
 
     const chat = current;
     const replyToId = replyTo?.id ?? null;
@@ -420,8 +532,12 @@ $("#send-form").on("submit", async (event) => {
         $("#status").text(`You are @${me.username}`);
 
         if (current.id === chat.id) {
-            if ($("#text").val().trim() === text) $("#text").val("");
-            if (replyTo?.id === replyToId) setReply(null);
+            if (editing) draft = ""; // they pressed Edit while this was sending
+            else {
+                if ($("#text").val().trim() === text) $("#text").val("");
+                if ((replyTo?.id ?? null) === replyToId) setReply(null);
+                isWriting = false;
+            }
             if (topic && message.topic !== topic.id) {
                 openChat(chat); // our message isn't part of this filter, so show everything
             } else {

@@ -86,7 +86,8 @@ export async function notify(message: {
         `SELECT d.endpoint, d.p256dh, d.auth,
        (SELECT COUNT(*) FROM (
          SELECT 1 FROM messages
-         WHERE chat_id = m.chat_id AND id > m.last_read_id AND sender_id <> m.user_id
+           WHERE chat_id = m.chat_id AND id > m.last_read_id AND sender_id <> m.user_id
+           AND deleted_at IS NULL
          LIMIT 100
        )) AS unread
      FROM members AS m
@@ -99,7 +100,8 @@ export async function notify(message: {
 
     // allSettled: if one device fails, the others still get theirs
     const sent = await Promise.allSettled(
-        results.map((device) =>
+        // unread is 0 if everything new was deleted meanwhile
+        results.filter((device) => device.unread > 0).map((device) =>
             send(device, {
                 chatId: message.chatId,
                 topic: message.topic,
