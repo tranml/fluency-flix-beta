@@ -15,6 +15,9 @@ async function api(path, data) {
 export const errorText = (error) =>
   error.responseJSON?.error ?? "Something went wrong. Please try again.";
 
+// "👥 Unit 34" for a group, "@mai" for a person
+export const chatName = (chat) => (chat.kind === "group" ? `👥 ${chat.title}` : `@${chat.title}`);
+
 // the higher number is the newer copy of a message; deleted always wins
 export const version = (message) => (message.deletedAt ? Infinity : (message.editedAt ?? 0));
 
@@ -148,6 +151,8 @@ export function createChatClient({ getSource, onMessage, onConnection }) {
     setUsername: (username) => api("/me", { username }),
     chats: () => api("/chats"),
     openDm: (username) => api("/dms", { username }),
+    createGroup: ({ title, usernames, clientId }) => api("/groups", { title, usernames, clientId }),
+    members: (chatId) => api(`/chats/${chatId}/members`),
     setBlocked: (chatId, blocked) => api(`/chats/${chatId}/block`, { blocked }),
     // topic: only if the page shows one topic and hides the others
     markRead: (chatId, lastId, topic) => api(`/chats/${chatId}/read`, { lastId, topic }),

@@ -151,6 +151,49 @@
             min-width: 0;
         }
 
+        #new-group {
+            margin: 0 12px 12px;
+        }
+
+        #group-form {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin: 0 12px 12px;
+            padding: 12px;
+            border: 1px solid var(--ffcom-border);
+            border-radius: 12px;
+        }
+
+        #group-form div {
+            display: flex;
+            gap: 8px;
+        }
+
+        #group-form div button {
+            flex: 1;
+        }
+
+        #members {
+            padding: 8px 16px;
+            border-bottom: 1px solid var(--ffcom-border);
+            font-size: 14px;
+            color: var(--ffcom-text-muted);
+        }
+
+        #members summary {
+            cursor: pointer;
+        }
+
+        #members p {
+            margin: 8px 0 0;
+        }
+
+        .message .sender {
+            font-size: 14px;
+            color: var(--ffcom-cyan);
+        }
+
         #chats {
             flex: 1;
             margin: 0;
@@ -398,6 +441,18 @@
                     autocomplete="off" autocapitalize="none" spellcheck="false" required />
                 <button class="primary">Chat</button>
             </form>
+            <button type="button" id="new-group">👥 New group</button>
+            <form id="group-form" hidden>
+                <label for="group-title">Name of the group</label>
+                <input id="group-title" placeholder="Unit 34" maxlength="50" autocomplete="off" required />
+                <label for="group-people">Usernames, with commas</label>
+                <input id="group-people" placeholder="mai, john" autocomplete="off" autocapitalize="none"
+                    spellcheck="false" required />
+                <div>
+                    <button class="primary">Create</button>
+                    <button type="button" id="cancel-group">Cancel</button>
+                </div>
+            </form>
             <ul id="chats"></ul>
         </section>
 
@@ -410,6 +465,11 @@
                     <h2 id="chat-title"></h2>
                     <button type="button" id="block">Block</button>
                 </div>
+
+                <details id="members" hidden>
+                    <summary></summary>
+                    <p></p>
+                </details>
 
                 <div class="bar" id="filter-bar" hidden>
                     <span id="filter-text"></span>

@@ -73,6 +73,7 @@ export async function saveDevice(userId: string, body: any) {
 export async function notify(message: {
     id: number
     chatId: number
+    chatTitle: string | null // the group's name, or null in a DM
     senderId: string
     sender: string
     topic: string
@@ -106,8 +107,13 @@ export async function notify(message: {
                 chatId: message.chatId,
                 topic: message.topic,
                 url: message.url,
-                title: `@${message.sender}`,
-                body: device.unread === 1 ? 'New message' : `${device.unread > 99 ? '99+' : device.unread} new messages`,
+                title: message.chatTitle ? `👥 ${message.chatTitle}` : `@${message.sender}`,
+                body:
+                    device.unread > 1
+                        ? `${device.unread > 99 ? '99+' : device.unread} new messages`
+                        : message.chatTitle
+                            ? `New message from @${message.sender}`
+                            : 'New message',
             }),
         ),
     )
