@@ -1,6 +1,6 @@
 import { auth } from "/firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { createChatClient, errorText, guessReply, version } from "/chat/chat-client.js";
+import { chatName, createChatClient, errorText, guessReply, version } from "/chat/chat-client.js";
 import {
     canPush,
     closeNotification,
@@ -107,14 +107,21 @@ async function loadChats() {
                     $("<button>", { type: "button", "data-id": chat.id })
                         .append(
                             unreadBadge(chat.unread),
-                            $("<strong>", { text: `@${chat.title}` }),
-                            $("<span>", { text: chat.lastText ?? "No messages yet" }),
+                            $("<strong>", { text: chatName(chat) }),
+                            $("<span>", { text: lastLine(chat) }),
                         )
                         .on("click", () => openChat(chat)),
                 ),
             ),
         );
     markCurrentChat();
+}
+
+// the newest message; in a group also who wrote it
+function lastLine(chat) {
+    if (chat.lastText === null) return "No messages yet";
+    if (chat.kind !== "group") return chat.lastText;
+    return `${chat.lastSender === me.username ? "You" : `@${chat.lastSender}`}: ${chat.lastText}`;
 }
 
 function markCurrentChat() {
@@ -132,6 +139,51 @@ $("#dm-form").on("submit", async (event) => {
         await loadChats();
     } catch (error) {
         showError(error);
+    }
+});
+
+/* ---------- new group ---------- */
+
+let unsentGroup = null; // the last group that we tried to create
+
+function showGroupForm(isOpen) {
+    $("#group-form").prop("hidden", !isOpen);
+    $("#new-group").prop("hidden", isOpen);
+    $(isOpen ? "#group-title" : "#new-group").trigger("focus");
+}
+
+$("#new-group").on("click", () => showGroupForm(true));
+$("#cancel-group").on("click", () => showGroupForm(false));
+
+$("#group-form").on("submit", async (event) => {
+    event.preventDefault();
+    const $create = $("#group-form .primary");
+    if ($create.prop("disabled")) return;
+
+    const title = $("#group-title").val().trim();
+    const people = $("#group-people").val();
+
+    // the same group as the failed one? then use the same ID, so it's created only once
+    if (unsentGroup?.title !== title || unsentGroup.people !== people)
+        unsentGroup = { title, people, clientId: crypto.randomUUID() };
+
+    $create.prop("disabled", true);
+    try {
+        const chat = await client.createGroup({
+            title,
+            usernames: people.split(/[\s,]+/), // commas, spaces, or both
+            clientId: unsentGroup.clientId,
+        });
+        unsentGroup = null;
+        $("#group-title, #group-people").val("");
+        $("#status").text(`You are @${me.username}`);
+        showGroupForm(false);
+        openChat(chat);
+        await loadChats();
+    } catch (error) {
+        showError(error); // the form stays open, so the user can fix it
+    } finally {
+        $create.prop("disabled", false);
     }
 });
 
@@ -178,6 +230,8 @@ function messageRow(message) {
 
     const $row = $("<li>", { class: "message", "data-id": message.id }).data("message", message);
     $row.toggleClass("mine", message.senderId === me.id);
+    if (message.chatTitle && message.senderId !== me.id)
+        $row.append($("<strong>", { class: "sender", text: `@${message.sender}` }));
     if (message.deletedAt) return $row.addClass("deleted").append($("<p>", { text: "Message deleted" }));
     if (message.replyToId) $row.append($("<p>", { class: "quote", text: quoteText(message) }));
 
@@ -259,7 +313,7 @@ async function saveEdit(text) {
 }
 
 async function deleteMessage(message) {
-    if (!confirm("Delete this message for both of you?")) return;
+    if (!confirm("Delete this message for everyone in this chat?")) return;
     try {
         const deleted = await client.remove(message.chatId, message.id);
         if (current.id === message.chatId) updateMessage(deleted);
@@ -309,6 +363,17 @@ const scroller = $("#scroller")[0];
 const isAtEnd = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
 const scrollToEnd = () => (scroller.scrollTop = scroller.scrollHeight);
 
+// "3 people", and their names after a click
+async function showMembers(chat) {
+    const members = await client.members(chat.id);
+    if (current?.id !== chat.id) return; // the user opened another chat meanwhile
+    $("#members summary").text(`${members.length} people`);
+    $("#members p").text(
+        members.map(({ username, isOwner }) => `@${username}${isOwner ? " (owner)" : ""}`).join(", "),
+    );
+    $("#members").prop("hidden", false);
+}
+
 // newTopic: { id, title } to filter, or nothing to show all messages
 async function openChat(chat, newTopic = null) {
     const thisLoad = ++loadNumber;
@@ -319,13 +384,17 @@ async function openChat(chat, newTopic = null) {
     isWriting = false;
     $("#filter-bar").prop("hidden", !topic);
     $("#filter-text").text(topic ? `Only messages about: ${topic.title}` : "");
-    if (current?.id !== chat.id) $("#text").val(""); // don't send a draft to the wrong person
+    if (current?.id !== chat.id) {
+        $("#text").val(""); // don't send a draft to the wrong person
+        $("#members").prop({ hidden: true, open: false });
+    }
     current = chat;
+    if (chat.kind === "group") showMembers(chat).catch(console.error);
 
     $("#no-chat").prop("hidden", true);
     $("#open-chat").prop("hidden", false);
     $("#chat-app").addClass("chat-open");
-    $("#chat-title").text(`@${chat.title}`);
+    $("#chat-title").text(chatName(chat));
     $("#block").prop("hidden", true); // until we know if this person is blocked
     $("#messages").empty();
     $("#older").prop("hidden", true);
@@ -337,7 +406,7 @@ async function openChat(chat, newTopic = null) {
         page.messages.forEach(addMessage);
         $("#older").prop("hidden", !page.hasMore);
         showBlocked(page.blocked);
-        $("#block").prop("hidden", false);
+        $("#block").prop("hidden", chat.kind === "group"); // you can only block a person
         scrollToEnd();
         markRead();
     } catch (error) {
