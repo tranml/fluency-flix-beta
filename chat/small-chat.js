@@ -2,7 +2,7 @@
 // The page needs jQuery and small-chat.css.
 import { auth } from "/firebase.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
-import { createChatClient, errorText, guessReply, version } from "/chat/chat-client.js";
+import { chatName, createChatClient, errorText, guessReply, version } from "/chat/chat-client.js";
 import { closeNotification } from "/chat/push-client.js";
 
 const HTML = `
@@ -175,7 +175,7 @@ export function startSmallChat({ name, getSource, onTime }) {
                     $("<li>").append(
                         $("<button>", { type: "button" })
                             .append(
-                                $("<span>", { text: `@${chat.title}` }),
+                                $("<span>", { text: chatName(chat) }),
                                 chat.unread ? $("<b>", { text: countText(chat.unread) }) : null,
                             )
                             .on("click", () => openChat(chat)),
@@ -191,7 +191,7 @@ export function startSmallChat({ name, getSource, onTime }) {
 
     // the title, and which parts of the panel are visible
     function showBar() {
-        $("#sc-title").text(current ? `@${current.title}` : "Chats");
+        $("#sc-title").text(current ? chatName(current) : "Chats");
         $("#sc-full").attr("href", current ? `/chat/?open=${current.id}` : "/chat/");
         $("#sc-back, #sc-open").prop("hidden", !current);
         $("#sc-chats").prop("hidden", !!current);
@@ -280,6 +280,8 @@ export function startSmallChat({ name, getSource, onTime }) {
     function messageRow(message) {
         const isMine = message.senderId === me.id;
         const $row = $("<li>", { "data-id": message.id }).data("message", message).toggleClass("sc-mine", isMine);
+        if (message.chatTitle && !isMine)
+            $row.append($("<strong>", { class: "sc-sender", text: `@${message.sender}` }));
         if (message.deletedAt) return $row.addClass("sc-deleted").append($("<p>", { text: "Message deleted" }));
 
         if (message.replyToId) $row.append($("<p>", { class: "sc-quote", text: quoteText(message) }));
@@ -429,7 +431,7 @@ export function startSmallChat({ name, getSource, onTime }) {
     }
 
     async function deleteMessage(message) {
-        if (!confirm("Delete this message for both of you?")) return;
+        if (!confirm("Delete this message for everyone in this chat?")) return;
         try {
             const deleted = await client.remove(message.chatId, message.id);
             if (current?.id === message.chatId) updateMessage(deleted);
