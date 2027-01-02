@@ -142,7 +142,7 @@ describe('messages', () => {
         const { body } = await call('id-mai', `/chats/${dm}/messages`)
         expect(body.messages).toContainEqual(sent.body)
         expect((await call('id-mai', '/chats')).body).toEqual([
-            { id: dm, title: 'luan', lastText: 'Hello', unread: 1 },
+            { id: dm, kind: 'dm', title: 'luan', lastText: 'Hello', lastSender: 'luan', unread: 1 },
         ])
 
         await vi.waitFor(() => expect(delivered.map((d) => d.to).sort()).toEqual(['id-luan', 'id-mai']))
@@ -546,6 +546,110 @@ describe('edit and delete', () => {
     })
 })
 
+describe('groups', () => {
+    let group: number
+    const create = (user: string, data = {}) =>
+        call(user, '/groups', { title: 'Unit 34', usernames: ['bea', 'cal'], clientId: `group-id-${++lastId}`, ...data })
+    const members = async (id: number, user = 'id-ana') => (await call(user, `/chats/${id}/members`)).body
+    const listed = async (user: string) =>
+        (await call(user, '/chats')).body.filter((chat: any) => chat.id === group)
+
+    beforeAll(async () => {
+        for (const name of ['ana', 'bea', 'cal', 'dan']) await call(`id-${name}`, '/me', { username: name })
+        group = (await create('id-ana', { title: '  Unit 34 ', usernames: ['@Bea', 'cal', 'bea', 'ana', ' '] })).body.id
+    })
+
+    it('has a name, an owner, and each person once', async () => {
+        expect(await members(group)).toEqual([
+            { username: 'ana', isOwner: true },
+            { username: 'bea', isOwner: false },
+            { username: 'cal', isOwner: false },
+        ])
+        for (const user of ['id-ana', 'id-bea', 'id-cal'])
+            expect(await listed(user)).toMatchObject([{ kind: 'group', title: 'Unit 34', lastText: null, unread: 0 }])
+        expect(await listed('id-dan')).toEqual([])
+    })
+
+    it('a retry does not create it twice', async () => {
+        const first = await create('id-ana', { clientId: 'same-group-id' })
+        const second = await create('id-ana', { clientId: 'same-group-id' })
+        expect(first.status).toBe(201)
+        expect(second.body).toEqual(first.body)
+    })
+
+    it('another person can use the same ID for their own group', async () => {
+        const first = await create('id-ana', { clientId: 'shared-group-id' })
+        const other = await create('id-dan', { clientId: 'shared-group-id', title: 'Mine' })
+        expect(other.body.id).not.toBe(first.body.id)
+        expect((await members(first.body.id)).map((m: any) => m.username)).not.toContain('dan')
+    })
+
+    it('a message reaches everyone, with the names', async () => {
+        delivered.length = 0
+        const sent = await call('id-bea', `/chats/${group}/messages`, message('Hi all', { source: LESSON }))
+        expect(sent.body).toMatchObject({ chatTitle: 'Unit 34', sender: 'bea', topic: TOPIC })
+        await vi.waitFor(() => {
+            const to = delivered.filter(({ message }) => message.id === sent.body.id).map(({ to }) => to)
+            expect(to.sort()).toEqual(['id-ana', 'id-bea', 'id-cal'])
+        })
+        expect(await listed('id-ana')).toMatchObject([{ lastText: 'Hi all', lastSender: 'bea', unread: 1 }])
+        expect(await listed('id-bea')).toMatchObject([{ unread: 0 }])
+    })
+
+    it('each person has their own unread number', async () => {
+        const { body } = await call('id-cal', `/chats/${group}/messages`, message('Me too'))
+        await call('id-ana', `/chats/${group}/read`, { lastId: body.id })
+        expect(await listed('id-ana')).toMatchObject([{ unread: 0 }])
+        expect(await listed('id-bea')).toMatchObject([{ unread: 1 }])
+    })
+
+    it('is private', async () => {
+        expect((await call('id-dan', `/chats/${group}/members`)).status).toBe(404)
+        expect((await call('id-dan', `/chats/${group}/messages`)).status).toBe(404)
+        expect((await call('id-dan', `/chats/${group}/messages`, message('let me in'))).status).toBe(404)
+    })
+
+    it('a DM still has the name of the other person, and no owner', async () => {
+        const { body } = await call('id-ana', '/dms', { username: 'bea' })
+        const chats = (await call('id-ana', '/chats')).body
+        expect(chats.find((chat: any) => chat.id === body.id)).toMatchObject({ kind: 'dm', title: 'bea' })
+        expect((await members(body.id)).some((m: any) => m.isOwner)).toBe(false)
+    })
+
+    it.each([
+        ['no name', { title: '  ' }, 400],
+        ['a long name', { title: 'a'.repeat(51) }, 400],
+        ['only me', { usernames: ['ana'] }, 400],
+        ['no list', { usernames: 'bea' }, 400],
+        ['too many people', { usernames: Array.from({ length: 20 }, (_, i) => `user${i}`) }, 400],
+        ['an unknown person', { usernames: ['bea', 'nobody'] }, 404],
+        ['no ID', { clientId: 5 }, 400],
+    ])('refuses %s', async (_, data, status) => {
+        expect((await create('id-ana', data)).status).toBe(status)
+    })
+
+    it('needs a username', async () => {
+        expect((await create('id-new')).status).toBe(403)
+    })
+
+    it('a block works in both directions', async () => {
+        const { body } = await call('id-dan', '/dms', { username: 'ana' })
+        await call('id-dan', `/chats/${body.id}/block`, { blocked: true })
+        for (const [user, other] of [['id-ana', 'dan'], ['id-dan', 'ana']]) {
+            const refused = await create(user, { usernames: ['bea', other] })
+            expect(refused.status).toBe(403)
+            expect(refused.body.error).toBe(`You can't add @${other}`)
+        }
+        // other people are not affected
+        expect((await create('id-bea', { usernames: ['ana', 'dan'] })).status).toBe(201)
+    })
+
+    it('counts as a new chat for the daily limit', async () => {
+        for (let i = 0; i < 20; i++) expect((await create('id-cal', { usernames: ['bea'] })).status).toBe(201)
+        expect((await create('id-cal', { usernames: ['bea'] })).status).toBe(429)
+    })
+})
+
 describe('push notifications', () => {
     const url = (name: string) => `https://fcm.googleapis.com/fcm/send/${name}`
     const text = (value: string) => new TextEncoder().encode(value)
@@ -631,6 +735,15 @@ describe('push notifications', () => {
         expect(await open(pushes[0])).toEqual({
             chatId: chat, topic: 'chat', url: `/chat/?open=${chat}`, title: '@tom', body: 'New message',
         })
+    })
+
+    it('shows the name of the group', async () => {
+        const data = { title: 'Friends', usernames: ['uma'], clientId: 'push-group-id' }
+        const group = (await call('id-tom', '/groups', data)).body.id
+        await call('id-tom', `/chats/${group}/messages`, message('Secret text'))
+        await wait(250)
+        expect(pushes.map((push) => push.to)).toEqual([url('uma-phone')])
+        expect(await open(pushes[0])).toMatchObject({ title: '👥 Friends', body: 'New message from @tom' })
     })
 
     it('opens the page that the message is about', async () => {

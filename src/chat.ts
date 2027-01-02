@@ -13,6 +13,9 @@ const DAY = 24 * 60 * MINUTE
 const MESSAGES_PER_MINUTE = 30
 const NEW_CHATS_PER_DAY = 20
 
+const MAX_MEMBERS = 20 // in a group, with you
+const MAX_TITLE = 50
+
 const chat = new Hono<AuthEnv>()
 
 // what the browser sent, or null if it isn't JSON
@@ -60,7 +63,8 @@ chat.post('/me', async (c) => {
 // my chats, newest first
 chat.get('/chats', async (c) => {
     const { results } = await env.DB.prepare(
-        `SELECT chats.id, users.username AS title, last.body AS lastText,
+        `SELECT chats.id, chats.kind, COALESCE(chats.title, users.username) AS title,
+       last.body AS lastText, writer.username AS lastSender,
        (SELECT COUNT(*) FROM (
          SELECT 1 FROM messages
           WHERE chat_id = chats.id AND id > mine.last_read_id AND sender_id <> mine.user_id
@@ -69,11 +73,13 @@ chat.get('/chats', async (c) => {
        )) AS unread
      FROM members AS mine
      JOIN chats ON chats.id = mine.chat_id
-     JOIN members AS other ON other.chat_id = chats.id AND other.user_id <> mine.user_id
-     JOIN users ON users.id = other.user_id
+      LEFT JOIN members AS other
+       ON other.chat_id = chats.id AND other.user_id <> mine.user_id AND chats.kind = 'dm'
+     LEFT JOIN users ON users.id = other.user_id
      LEFT JOIN messages AS last
         ON last.id = (SELECT MAX(id) FROM messages WHERE chat_id = chats.id AND deleted_at IS NULL)
-     WHERE mine.user_id = ? AND chats.kind = 'dm'
+          LEFT JOIN users AS writer ON writer.id = last.sender_id
+     WHERE mine.user_id = ?
      ORDER BY COALESCE(last.created_at, chats.created_at) DESC`,
     )
         .bind(c.get('userId'))
@@ -120,11 +126,96 @@ chat.post('/dms', async (c) => {
     return c.json({ id, title: other.username })
 })
 
+// create a group: { title: "Unit 34", usernames: ["mai", "john"], clientId: "..." }
+chat.post('/groups', async (c) => {
+    const me = await findUser(c.get('userId'))
+    if (!me) return c.json({ error: 'Choose a username first' }, 403)
+
+    const body = await readBody(c.req.raw)
+    const title = typeof body?.title === 'string' ? body.title.trim() : ''
+    if (!title) return c.json({ error: 'Give the group a name' }, 400)
+    if (title.length > MAX_TITLE) return c.json({ error: `Use at most ${MAX_TITLE} characters for the name` }, 400)
+
+    const clientId = body.clientId
+    if (typeof clientId !== 'string' || clientId.length < 8 || clientId.length > 64)
+        return c.json({ error: 'Bad client ID' }, 400)
+
+    // a Set keeps each name only once
+    const names = new Set<string>(Array.isArray(body.usernames) ? body.usernames.map(cleanUsername) : [])
+    names.delete('')
+    names.delete(me.username) // I'm always in my own group
+    if (!names.size) return c.json({ error: 'Add at least one other person' }, 400)
+    if (names.size >= MAX_MEMBERS) return c.json({ error: `A group can have at most ${MAX_MEMBERS} people` }, 400)
+
+    // "?, ?, ?": one question mark for each name
+    const marks = (list: unknown[]) => list.map(() => '?').join(', ')
+    const { results: people } = await env.DB.prepare(
+        `SELECT id, username FROM users WHERE username IN (${marks([...names])})`,
+    )
+        .bind(...names)
+        .all<{ id: string; username: string }>()
+
+    for (const { username } of people) names.delete(username)
+    if (names.size) return c.json({ error: `Nobody has the username @${[...names][0]}` }, 404)
+
+    const ids = people.map((person) => person.id)
+    const blocked = await env.DB.prepare(
+        `SELECT users.username FROM blocks
+     JOIN users ON users.id IN (blocks.blocker_id, blocks.blocked_id) AND users.id <> ?
+     WHERE (blocks.blocker_id = ? AND blocks.blocked_id IN (${marks(ids)}))
+        OR (blocks.blocked_id = ? AND blocks.blocker_id IN (${marks(ids)}))`,
+    )
+        .bind(me.id, me.id, ...ids, me.id, ...ids)
+        .first<string>('username')
+    if (blocked) return c.json({ error: `You can't add @${blocked}` }, 403)
+
+    // all or nothing, so a group never exists without its members
+    await env.DB.batch([
+        env.DB.prepare(
+            `INSERT INTO chats (kind, title, client_id, created_at, created_by)
+     SELECT 'group', ?, ?, ?, ?
+     WHERE (SELECT COUNT(*) FROM chats WHERE created_by = ? AND created_at > ?) < ?
+     ON CONFLICT DO NOTHING`,
+        ).bind(title, clientId, Date.now(), me.id, me.id, Date.now() - DAY, NEW_CHATS_PER_DAY),
+        env.DB.prepare(
+            `INSERT INTO members (chat_id, user_id)
+     SELECT chats.id, users.id FROM chats, users
+     WHERE chats.created_by = ? AND chats.client_id = ? AND users.id IN (${marks([me.id, ...ids])})
+     ON CONFLICT DO NOTHING`,
+        ).bind(me.id, clientId, me.id, ...ids),
+    ])
+
+    const group = await env.DB.prepare('SELECT id, kind, title FROM chats WHERE created_by = ? AND client_id = ?')
+        .bind(me.id, clientId)
+        .first()
+    if (!group) return c.json({ error: 'You started too many new chats today. Try again tomorrow' }, 429)
+    return c.json(group, 201)
+})
+
 // every route about one chat must ask this first
 const isMember = async (chatId: number, userId: string) =>
     (await env.DB.prepare('SELECT 1 FROM members WHERE chat_id = ? AND user_id = ?')
         .bind(chatId, userId)
         .first()) !== null
+
+// the people in a chat; the owner is the person who created the group
+chat.get('/chats/:id/members', async (c) => {
+    const chatId = Number(c.req.param('id'))
+    if (!(await isMember(chatId, c.get('userId')))) return c.json({ error: 'Chat not found' }, 404)
+
+    const { results } = await env.DB.prepare(
+        `SELECT users.username, chats.kind = 'group' AND chats.created_by = users.id AS isOwner
+     FROM members
+     JOIN users ON users.id = members.user_id
+     JOIN chats ON chats.id = members.chat_id
+     WHERE members.chat_id = ?
+     ORDER BY isOwner DESC, users.username`,
+    )
+        .bind(chatId)
+        .all<{ username: string; isOwner: number }>()
+    // the database says 1 or 0; true or false is nicer
+    return c.json(results.map((row) => ({ username: row.username, isOwner: row.isOwner === 1 })))
+})
 
 // did one of the two people in this DM block the other? both can be true
 async function findBlocks(chatId: number, userId: string) {
@@ -180,6 +271,7 @@ chat.post('/chats/:id/block', async (c) => {
 type MessageRow = {
     id: number
     chatId: number
+    chatTitle: string | null // the group's name, or null in a DM
     senderId: string
     sender: string
     text: string
@@ -197,13 +289,14 @@ type MessageRow = {
 }
 
 const SELECT_MESSAGES = `
-  SELECT m.id, m.chat_id AS chatId, m.sender_id AS senderId, users.username AS sender,
+      SELECT m.id, m.chat_id AS chatId, chats.title AS chatTitle, m.sender_id AS senderId, users.username AS sender,
     m.body AS text, m.created_at AS createdAt, m.source,
     m.source_playlist AS playlist, m.source_video AS video, m.source_time AS time,
     m.topic, m.reply_to_id AS replyToId,
       parent.body AS replyText, parent_user.username AS replySender,
     m.edited_at AS editedAt, m.deleted_at AS deletedAt
   FROM messages AS m
+    JOIN chats ON chats.id = m.chat_id
   JOIN users ON users.id = m.sender_id
   LEFT JOIN messages AS parent ON parent.id = m.reply_to_id
   LEFT JOIN users AS parent_user ON parent_user.id = parent.sender_id`
